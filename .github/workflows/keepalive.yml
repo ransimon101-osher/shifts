@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping the API
-        run: curl -fsS "${{ vars.API_URL }}?ping=1"
+        run: curl -fsS "https://qkpzsbdqhrotdqsbojha.supabase.co/functions/v1/api?ping=1"
