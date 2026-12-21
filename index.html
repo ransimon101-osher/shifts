@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סידור משמרות</title>
+<meta name="claude:search" content="מערכת לסידור משמרות יומיות בעברית. עובדים מגישים אילוצים, אחראי השיבוץ מאשר, והמערכת מחשבת מחדש את האיוש עם חילופים ראש בראש בימי חילוף קבועים. יש תצוגת רשת, יום, שבוע וחודש, פילטר לפי אדם, מאזן הוגנות, הצעות ייעול לאחראי וקודי כניסה אישיים. דומה ללוח תורנויות או שבצק.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#131e4a;--panel2:#1a2760;--line:#2a3a7a;--ink:#eef1ff;--dim:#a9b3dc;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","Rubik",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display","Rubik",sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel2);color:var(--ink);font-weight:600}
+button.pri{background:var(--yel);color:#0b1433}button.bad{background:var(--red);color:#fff}button.ok{background:var(--teal);color:#0b1433}
+button.on{background:var(--yel);color:#0b1433}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+input,select,textarea{background:#0e1840;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+textarea{padding:10px;min-height:120px}
+label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+a{color:var(--teal)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+.muted{color:var(--dim);font-size:14px}
+.sample{font-size:13px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b1433,#101c52)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-block:14px}
+header h1{font-size:clamp(26px,4vw,40px);font-weight:800}
+header h1 span{color:var(--yel)}
+#who{margin-inline-start:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding-block:0 12px}
+nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;color:var(--ink);text-decoration:none;background:var(--panel)}
+nav a.on{background:var(--yel);color:#0b1433;font-weight:700}
+.badge{background:var(--red);color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
+.demo{background:var(--yel);color:#0b1433;font-size:13px;text-align:center;padding:4px 8px}
+</style>
+<div class="demo" id="demo" hidden>מצב הדגמה: נתוני דוגמה שנשמרים רק בדפדפן הזה. אחרי ההתקנה לפי המדריך, כולם רואים את אותו לוח.</div>
+<header>
+  <div class="wrap">
+    <h1>סידור <span>משמרות</span></h1>
+    <div id="who"></div>
+  </div>
+  <div class="wrap"><nav id="nav"></nav></div>
+</header>
+
+<style>
+main{padding-block:20px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}
+.bar label{min-width:170px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.alerts{display:grid;gap:6px;margin-bottom:16px}
+.alert{background:rgba(232,69,44,.15);border-inline-start:4px solid var(--red);padding:8px 12px;border-radius:8px;font-size:15px}
+.alert.warn{background:rgba(247,228,99,.12);border-color:var(--yel)}
+.alert.good{background:rgba(79,193,198,.14);border-color:var(--teal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
+.day{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;align-content:start}
+.day.bad{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.day.swap{background:linear-gradient(180deg,#1b2a6e,var(--panel) 60px)}
+.day.click{cursor:pointer}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.dh b{font-family:"Red Hat Display","Rubik";font-size:20px}
+.cnt{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--panel2)}
+.cnt.ok{background:rgba(79,193,198,.25)}.cnt.no{background:var(--red)}
+.tag{font-size:12px;color:var(--yel)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:14px;padding:3px 8px;border-radius:8px;background:#22337a;display:inline-flex;gap:4px;align-items:center}
+.chip.in{background:var(--teal);color:#0b1433;font-weight:600}
+.chip.lock{outline:2px dashed var(--yel);outline-offset:-2px}
+.chip.hl{background:var(--yel);color:#0b1433;font-weight:700}
+.chip.home{background:transparent;border:1px solid var(--line);color:var(--dim)}
+.dim .chip:not(.hl){opacity:.35}
+.chip i{font-style:normal;font-size:11px;opacity:.8}
+.out{font-size:13px;color:var(--dim)}
+.pend{font-size:13px;color:var(--yel)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--dim);margin:10px 0 16px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:8px;min-width:940px}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mh{font-size:13px;color:var(--dim);text-align:center;padding:4px}
+.mc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;min-height:92px;cursor:pointer;display:grid;gap:4px;align-content:start}
+.mc.off{opacity:.3;cursor:default}
+.mc.bad{border-color:var(--red)}
+.mc.swap{border-top:3px solid var(--yel)}
+.mc .n{display:flex;justify-content:space-between;font-weight:700}
+.mc .names{font-size:12px;color:var(--dim);line-height:1.35;overflow:hidden;max-height:4.1em}
+.mc .names b{color:var(--yel)}
+.mc.today{box-shadow:inset 0 0 0 2px var(--teal)}
+@media(max-width:600px){.mc .names{display:none}.mc{min-height:58px}}
+.dayv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.dayv h2{font-size:clamp(30px,5vw,48px)}
+.plist{display:grid;gap:6px}
+.prow{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel2)}
+.prow.hl{background:var(--yel);color:#0b1433}
+</style>
+<main class="wrap" id="app"></main>
+
+<style>
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:600px;width:calc(100% - 24px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.req{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:#0f1a45}
+.st{font-size:13px;border-radius:99px;padding:1px 9px;background:var(--panel2)}
+.st.pending{background:var(--yel);color:#0b1433}.st.approved{background:var(--teal);color:#0b1433}.st.rejected{background:var(--red)}
+.fair{display:grid;gap:8px}
+.fr{display:grid;grid-template-columns:7em minmax(0,1fr) 8em;gap:10px;align-items:center}
+.fb{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#0e1840}
+.fb span{display:block;height:100%}
+.big{font-family:"Red Hat Display","Rubik";font-size:44px;font-weight:800;line-height:1}
+.kpis{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:18px}
+.dayed{display:grid;gap:6px;max-height:55vh;overflow:auto}
+.dayed .row{justify-content:space-between;border-bottom:1px solid var(--line);padding-block:4px}
+.dayed select{width:auto}
+table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:start}
+.sug{border-inline-start:4px solid var(--teal)}
+.sug.warn{border-color:var(--yel)}.sug.crit{border-color:var(--red)}
+.cmp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:14px}
+.cmp div{background:#0e1840;border-radius:8px;padding:6px 8px}
+.cmp b{display:block;font-size:18px}
+.better{color:var(--teal)}.worse{color:#ff9a87}
+</style>
+<dialog id="dlg"></dialog>
+
+<script>
+{
+// ===== הגדרה: אחרי ההתקנה מדביקים כאן את כתובת ה-Edge Function. ריק = מצב הדגמה =====
+const API_URL = 'https://qkpzsbdqhrotdqsbojha.supabase.co/functions/v1/api';
+
+const ONLINE = !!API_URL;
+const DEMO_MAIN = 'רן';
+const DOW = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
+const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const KEY = 'shifts-demo-v2', TKEY = 'shifts-token';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const fd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const add = (s,n) => { const d = pd(s); d.setDate(d.getDate()+n); return fd(d); };
+const short = s => { const d = pd(s); return `${d.getDate()}/${d.getMonth()+1}`; };
+const dname = s => `${DOW[pd(s).getDay()]} ${short(s)}`;
+const uid = () => Math.random().toString(36).slice(2,9);
+const code6 = () => String(100000 + Math.floor(Math.random()*900000));
+const today = () => fd(new Date());
+
+function sample(){
+  const names = [['רן',['חובש']],['דניאל',[]],['יוסי',['נהג']],['אורי',[]],['מיכאל',['חובש']],['עומר',[]],['נועם',['נהג']],['איתי',[]],['שגיא',[]],['טל',['חובש']],['אלון',[]],['בן',['נהג']]];
+  const people = names.map(([n,r],i) => ({id:'p'+i, name:n, roles:r, admin:n===DEMO_MAIN, code:String(100000+i*11111)}));
+  return {
+    settings:{start:'2027-01-03', days:42, min:6, onDays:7, swapDays:[0,4], roles:[{name:'חובש',count:1},{name:'נהג',count:1}]},
+    people,
+    constraints:[
+      {id:uid(),pid:'p3',from:'2027-01-10',to:'2027-01-14',kind:'hard',note:'חתונה של אח',status:'approved',created:'2026-12-20'},
+      {id:uid(),pid:'p1',from:'2027-01-19',to:'2027-01-21',kind:'dynamic',note:'מבחן באוניברסיטה',status:'pending',created:'2026-12-21'},
+      {id:uid(),pid:'p9',from:'2027-01-24',to:'2027-01-30',kind:'hard',note:'חופשה מתוכננת',status:'approved',created:'2026-12-18'}
+    ],
+    locks:{}, user:null, main:DEMO_MAIN
+  };
+}
+
+let S, token = null;
+const save = () => { if (ONLINE) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+const load = () => { try { const v = localStorage.getItem(KEY); return v ? JSON.parse(v) : null; } catch(e){ return null; } };
+
+const person = id => S.people.find(p => p.id === id);
+const me = () => person(S.user);
+const isAdmin = () => { const u = me(); return !!u && (u.admin || u.name === S.main); };
+
+// ===== שכבת שרת =====
+async function call(action, payload = {}){
+  const r = await fetch(API_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({action, token, ...payload})});
+  let j = {}; try { j = await r.json(); } catch(e){}
+  if (!r.ok || j.error) {
+    if (j.relogin) { token = null; try { localStorage.removeItem(TKEY); } catch(e){} S.user = null; }
+    throw new Error(j.error || 'שגיאת חיבור לשרת');
+  }
+  return j;
+}
+async function refresh(){
+  const j = await call('state');
+  S = {...S, people:j.people, constraints:j.constraints, locks:j.locks, settings:j.settings, user:j.me, main:j.main};
+  sugCache = null;
+}
+// פעולה: בשרת אם מחובר, אחרת מקומית
+async function act(action, payload, local){
+  try {
+    let res;
+    if (ONLINE) { res = await call(action, payload); await refresh(); }
+    else { res = local ? local() : {}; save(); sugCache = null; }
+    return res || {};
+  } catch(e) { toast(e.message); render(); throw e; }
+}
+function toast(msg){
+  openDlg(`<div style="display:grid;gap:12px"><p>${esc(msg)}</p><button class="pri" id="tx">סגירה</button></div>`);
+  document.getElementById('tx').onclick = () => dlg.close();
+}
+
+// ===== מנוע השיבוץ =====
+// שלב 1: תכנון הסבב מול אילוצים קשיחים (ידועים מראש).
+// שלב 2: כל אילוץ דינמי מאושר מקבל מחליף ראש בראש לימים שלו בלבד, ושאר הלוח לא זז.
+function compute(st = S.settings, cons = S.constraints){
+  const P = S.people;
+  const approved = cons.filter(c => c.status === 'approved');
+  const hard = approved.filter(c => c.kind !== 'dynamic');
+  const dyn = approved.filter(c => c.kind === 'dynamic').sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
+  const offIn = list => (pid, d) => list.some(c => c.pid === pid && c.from <= d && d <= c.to);
+  const offHard = offIn(hard), off = offIn(approved);
+  const lock = (d, pid) => S.locks[d+'|'+pid];
+  const dates = Array.from({length:st.days}, (_,i) => add(st.start, i));
+  const isSwap = (d,i) => i === 0 || st.swapDays.includes(pd(d).getDay());
+  const hasRole = (pid, r) => (person(pid)?.roles || []).includes(r);
+  const stint = {}, work = {}, rest = {};
+  P.forEach(p => { stint[p.id]=0; work[p.id]=0; rest[p.id]=99; });
+  const nextSwap = i => { for (let j=i+1;j<dates.length;j++) if (st.swapDays.includes(pd(dates[j]).getDay())) return j; return dates.length; };
+  let prev = [];
+  const plan = [];
+
+  dates.forEach((d, i) => {
+    const swap = isSwap(d,i);
+    let staff = prev.filter(pid => lock(d,pid) !== 'out' && !(offHard(pid,d) && lock(d,pid) !== 'in'));
+    P.forEach(p => { if (lock(d,p.id)==='in' && !staff.includes(p.id)) staff.push(p.id); });
+    const ns = nextSwap(i), justLeft = new Set();
+    const avail = pid => !staff.includes(pid) && !offHard(pid,d) && lock(d,pid) !== 'out';
+    const reach = pid => { let k=0; for (let j=i;j<Math.min(ns,dates.length);j++){ if (offHard(pid,dates[j])) break; k++; } return k; };
+    const cands = (back=false) => P.map(p=>p.id).filter(pid => avail(pid) && (back || !justLeft.has(pid)))
+      .sort((a,b) => (justLeft.has(a)-justLeft.has(b)) || (reach(b)-reach(a)) || (work[a]-work[b]) || (rest[b]-rest[a]));
+    if (swap && i > 0) {
+      const due = staff.filter(pid => stint[pid] >= st.onDays && lock(d,pid) !== 'in').sort((a,b)=>stint[b]-stint[a]);
+      const pool = cands().filter(pid => rest[pid] >= 1);
+      due.slice(0, pool.length).forEach(pid => { staff = staff.filter(x=>x!==pid); justLeft.add(pid); });
+    }
+    const addOne = pid => { staff.push(pid); justLeft.delete(pid); };
+    const added = [];
+    st.roles.forEach(r => {
+      while (staff.filter(pid=>hasRole(pid,r.name)).length < r.count) {
+        const c = cands().find(pid => hasRole(pid, r.name)) || cands(true).find(pid => hasRole(pid, r.name));
+        if (!c) break;
+        if (staff.length >= st.min) {
+          const rm = staff.filter(pid => !hasRole(pid,r.name) && lock(d,pid)!=='in' && !added.includes(pid)).sort((a,b)=>work[b]-work[a])[0];
+          if (!rm) break;
+          staff = staff.filter(x=>x!==rm);
+        }
+        addOne(c); added.push(c);
+      }
+    });
+    while (staff.length < st.min) { const c = cands()[0] || cands(true)[0]; if (!c) break; addOne(c); }
+    P.forEach(p => {
+      if (staff.includes(p.id)) { stint[p.id]++; work[p.id]++; rest[p.id]=0; }
+      else { stint[p.id]=0; rest[p.id]++; }
+    });
+    plan.push(staff);
+    prev = staff;
+  });
+
+  // שלב 2: ראש בראש לאילוצים דינמיים
+  const wk = {}; P.forEach(p => wk[p.id] = plan.reduce((n,s)=>n+(s.includes(p.id)?1:0),0));
+  const subs = new Set();
+  dyn.forEach(c => {
+    // המחליף נשאר עד יום החילוף הבא אחרי סוף האילוץ, כדי שלא תהיה נסיעה באמצע השבוע
+    let end = c.to; for (let k=1;k<=14;k++){ const d = add(c.to,k); if (st.swapDays.includes(pd(d).getDay())) break; end = d; }
+    const idx = dates.map((d,i)=>i).filter(i => dates[i] >= c.from && dates[i] <= end && plan[i].includes(c.pid) && lock(dates[i],c.pid) !== 'in');
+    if (!idx.length) return;
+    const roles = person(c.pid)?.roles || [];
+    const needRole = i => roles.filter(r => { const req = st.roles.find(x=>x.name===r)?.count || 0; return req && plan[i].filter(pid=>pid!==c.pid && hasRole(pid,r)).length < req; });
+    const fits = (y, i) => !plan[i].includes(y) && !off(y, dates[i]) && lock(dates[i], y) !== 'out' && needRole(i).every(r => hasRole(y, r));
+    const pick = list => P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i))).sort((a,b)=>wk[a]-wk[b])[0];
+    const whole = pick(idx);
+    idx.forEach(i => {
+      const y = whole || pick([i]);
+      plan[i] = plan[i].filter(x => x !== c.pid);
+      if (y) { plan[i].push(y); subs.add(y+'|'+i); wk[y]++; }
+      wk[c.pid]--;
+    });
+  });
+
+  // סיכום: מי נכנס, מי יצא ולמה, התראות
+  const out = [];
+  let maxStint = 0; const run = {};
+  dates.forEach((d, i) => {
+    const staff = plan[i], prevS = i ? plan[i-1] : [];
+    const entered = i ? staff.filter(x => !prevS.includes(x)) : [];
+    const left = prevS.filter(x => !staff.includes(x)).map(pid => ({pid, why:
+      off(pid,d) ? 'אילוץ' : lock(d,pid)==='out' ? 'הוצא ידנית' : subs.has(pid+'|'+(i-1)) ? 'סוף החלפה' : 'סוף סבב'}));
+    const swap = isSwap(d,i), alerts = [];
+    if (staff.length < st.min) alerts.push(`חסרים ${st.min-staff.length} אנשים`);
+    st.roles.forEach(r => { const n = staff.filter(pid=>hasRole(pid,r.name)).length; if (n < r.count) alerts.push(`חסר ${r.name}`); });
+    const offSwap = !swap && entered.length > 0;
+    if (offSwap) alerts.push('חילוף חריג מחוץ ליום חילוף');
+    staff.filter(pid => off(pid,d)).forEach(pid => alerts.push(`${person(pid)?.name} שובץ למרות אילוץ`));
+    P.forEach(p => { run[p.id] = staff.includes(p.id) ? (run[p.id]||0)+1 : 0; maxStint = Math.max(maxStint, run[p.id]); });
+    out.push({d, swap, staff:[...staff], entered, left, alerts, offSwap, subs:staff.filter(y=>subs.has(y+'|'+i))});
+  });
+  const workOut = {}, offDays = {};
+  P.forEach(p => { workOut[p.id] = plan.reduce((n,s)=>n+(s.includes(p.id)?1:0),0); offDays[p.id] = dates.filter(d => off(p.id,d)).length; });
+  return {days:out, work:workOut, offDays, maxStint};
+}
+
+// ===== הצעות ייעול =====
+function metrics(st){
+  const R = compute(st), P = S.people, n = st.days;
+  const target = n * st.min / Math.max(1,P.length);
+  return {
+    st, R,
+    alerts: R.days.reduce((a,x)=>a+x.alerts.length,0),
+    trips: R.days.slice(1).reduce((a,x)=>a+x.entered.length,0),
+    dev: Math.max(0, ...P.map(p => Math.abs(R.work[p.id]-target))),
+    maxStint: R.maxStint
+  };
+}
+const swapLabel = arr => arr.slice().sort().map(i=>DOW[i]).join('+') || 'ללא';
+let sugCache = null;
+function suggestions(){
+  if (sugCache) return sugCache;
+  const st = S.settings, P = S.people, N = P.length, M = st.min;
+  const base = metrics(st);
+  const out = [];
+  // מבנה: האם בכלל אפשר שלכולם יהיה יותר בית
+  const share = M / Math.max(1,N);
+  const homeAvg = st.days * (1-share), workAvg = st.days * share;
+  if (share > 0.5) out.push({lvl:'crit', title:'עם ההגדרות הנוכחיות אי אפשר שלכולם יהיה יותר זמן בית',
+    text:`צריך ${M} אנשים ביום מתוך ${N}, אז כל אחד עובד בממוצע ${Math.round(share*100)}% מהימים, וזה לא משנה איזה סבב תבחר. כדי שלכולם יהיה יותר בית צריך לפחות ${2*M+1} אנשים, או מינימום יומי של ${Math.floor((N-1)/2)} לכל היותר.`});
+  else out.push({lvl:'info', title:`בממוצע לכל אחד ${homeAvg.toFixed(0)} ימי בית מול ${workAvg.toFixed(0)} ימי עבודה`,
+    text:`הממוצע נקבע לפי ${M} אנשים ביום מתוך ${N}. שינוי אורך הסבב לא משנה אותו. מה שהסבב משנה זה כמה שווה החלוקה, כמה נסיעות יש, וכמה ימים ברצף כל אחד נמצא בחוץ. כל אדם שמורידים מהמינימום היומי מוסיף בממוצע ${(st.days/N).toFixed(1)} ימי בית לכל אחד.`});
+  // צווארי בקבוק בתפקידים
+  st.roles.forEach(r => {
+    const h = P.filter(p=>p.roles.includes(r.name)).length;
+    if (!r.count) return;
+    if (h < r.count) out.push({lvl:'crit', title:`אין מספיק אנשים עם תפקיד ${r.name}`, text:`צריך ${r.count} ביום ויש רק ${h}. חלק מהימים יישארו בלי ${r.name}.`});
+    else if (r.count/h > share + 0.05) out.push({lvl:'warn', title:`מי שמוגדר ${r.name} יעבוד יותר מכולם`,
+      text:`יש ${h} עם תפקיד ${r.name} וצריך ${r.count} ביום, אז כל אחד מהם עובד לפחות ${Math.round(r.count/h*100)}% מהימים, לעומת ${Math.round(share*100)}% בממוצע. הסמכה של עוד אדם אחד תוריד את זה ל-${Math.round(r.count/(h+1)*100)}%.`});
+  });
+  // סימולציה של סבבים חלופיים
+  const swaps = [[0],[0,4],[0,3],[0,2,4],[0,3,5],[0,1,2,3,4,5,6],st.swapDays];
+  const lens = [3,4,5,6,7,8,10,14];
+  const seen = new Set(), sims = [];
+  lens.forEach(L => swaps.forEach(sw => {
+    const k = L+'|'+sw.slice().sort().join();
+    if (seen.has(k)) return; seen.add(k);
+    if (L === st.onDays && sw.slice().sort().join() === st.swapDays.slice().sort().join()) return;
+    sims.push(metrics({...st, onDays:L, swapDays:sw}));
+  }));
+  const ok = s => s.alerts <= base.alerts;
+  const fairest = sims.filter(ok).sort((a,b)=>a.dev-b.dev || a.trips-b.trips)[0];
+  const fewestTrips = sims.filter(s=>ok(s) && s.dev <= base.dev + 1).sort((a,b)=>a.trips-b.trips || a.dev-b.dev)[0];
+  const shorter = sims.filter(s=>ok(s) && s.maxStint < base.maxStint && s.dev <= base.dev + 1).sort((a,b)=>a.maxStint-b.maxStint || a.trips-b.trips)[0];
+  const fewerAlerts = sims.filter(s=>s.alerts < base.alerts).sort((a,b)=>a.alerts-b.alerts || a.dev-b.dev)[0];
+  const opts = [];
+  if (fewerAlerts) opts.push({why:'פותר חוסרים באיוש', s:fewerAlerts});
+  if (fairest && fairest.dev < base.dev - 0.9) opts.push({why:'חלוקה הוגנת יותר', s:fairest});
+  if (fewestTrips && fewestTrips.trips < base.trips * 0.85) opts.push({why:'פחות נסיעות וחילופים', s:fewestTrips});
+  if (shorter && shorter.maxStint <= base.maxStint - 2) opts.push({why:'פחות ימים ברצף בחוץ', s:shorter});
+  const uniq = []; opts.forEach(o => { if (!uniq.some(u=>u.s===o.s)) uniq.push(o); });
+  // אנשים חריגים
+  const target = st.days*M/Math.max(1,N);
+  const over = P.filter(p => base.R.work[p.id] - target > 2).map(p=>p.name);
+  if (over.length) out.push({lvl:'warn', title:'יש מי שעובדים הרבה מעל חלקם', text:`${over.join(', ')} מעל היעד ביותר מ-2 ימים. בדרך כלל זה בגלל אילוצים של אחרים או תפקיד נדיר. אפשר לאזן ידנית בעריכת יום.`});
+  sugCache = {base, info:out, opts:uniq};
+  return sugCache;
+}
+
+// ===== תצוגה =====
+let view = 'board', filter = '', mode = 'grid', cur = null, sugShown = false;
+const app = document.getElementById('app');
+const dlg = document.getElementById('dlg');
+const openDlg = html => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
+const appLink = () => location.href.split('#')[0];
+
+function header(){
+  const u = me();
+  document.getElementById('demo').hidden = ONLINE;
+  document.getElementById('who').innerHTML = u
+    ? `<span>${esc(u.name)}${isAdmin()?' · <b style="color:var(--yel)">אחראי שיבוץ</b>':''}</span><button id="logout">יציאה</button>` : '';
+  const pend = S.constraints.filter(c=>c.status==='pending').length;
+  const nOpts = isAdmin() ? suggestions().opts.length : 0;
+  const tabs = !u ? [] : [
+    ['board','לוח שיבוץ'],['fair','הוגנות'],
+    ['requests', isAdmin() ? `בקשות${pend?` <span class="badge">${pend}</span>`:''}` : 'האילוצים שלי'],
+    ...(isAdmin() ? [['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:#0b1433">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
+  ];
+  document.getElementById('nav').innerHTML = tabs.map(([k,t]) => `<a href="#${k}" class="${view===k?'on':''}">${t}</a>`).join('');
+}
+
+function render(){
+  if (S.user && !me()) S.user = null;
+  const h = location.hash.slice(1);
+  view = ['board','fair','requests','optimize','people','settings'].includes(h) ? h : 'board';
+  if (!isAdmin() && ['people','settings','optimize'].includes(view)) view = 'board';
+  header();
+  if (!me()) return renderLogin();
+  ({board:renderBoard, fair:renderFair, requests:renderRequests, optimize:renderOptimize, people:renderPeople, settings:renderSettings})[view]();
+}
+
+function renderLogin(){
+  app.innerHTML = `
+  <div class="cols"><form class="card" id="login">
+    <h2 style="font-size:32px">כניסה</h2>
+    <label>שם<input id="lname" autocomplete="username" required></label>
+    <label>קוד אישי<input id="lcode" inputmode="numeric" autocomplete="off" required></label>
+    <button class="pri">כניסה</button>
+    <div id="lerr" class="alert" hidden></div>
+    ${ONLINE?'':'<p class="sample">בהדגמה: רן (אחראי ראשי) עם קוד 100000, דניאל עם קוד 111111. שאר הקודים מופיעים בלשונית "אנשים".</p>'}
+  </form>
+  <div class="card"><h3>איך זה עובד</h3>
+    <p class="muted">נכנסים עם השם והקוד שקיבלתם מאחראי השיבוץ. אפשר לראות את הלוח ולהגיש אילוץ. הבקשה נשלחת לאחראי לאישור, ואחרי האישור הלוח מתעדכן לכולם עם מחליף ראש בראש.</p></div></div>`;
+  document.getElementById('login').onsubmit = async e => {
+    e.preventDefault();
+    const name = document.getElementById('lname').value.trim(), code = document.getElementById('lcode').value.trim();
+    const err = document.getElementById('lerr');
+    try {
+      if (ONLINE) {
+        const j = await call('login', {name, code});
+        token = j.token; try { localStorage.setItem(TKEY, token); } catch(e){}
+        await refresh();
+      } else {
+        const p = S.people.find(x => x.name === name);
+        if (!p || p.code !== code) throw new Error('שם או קוד שגויים');
+        S.user = p.id; save();
+      }
+      location.hash = 'board'; render();
+    } catch(ex) { err.textContent = ex.message; err.hidden = false; }
+  };
+}
+
+const waLink = text => 'https://wa.me/?text=' + encodeURIComponent(text);
+
+function dayCard(x, pend){
+  const ok = x.staff.length >= S.settings.min && !x.alerts.length;
+  const pendHere = pend.filter(c => c.from <= x.d && x.d <= c.to);
+  return `<div class="day click ${x.alerts.length?'bad':''} ${x.swap?'swap':''}" data-d="${x.d}" tabindex="0" role="button">
+    <div class="dh"><b>${dname(x.d)}</b><span class="cnt ${ok?'ok':'no'}">${x.staff.length}/${S.settings.min}</span></div>
+    ${x.swap?'<span class="tag">⇄ יום חילוף</span>':''}
+    <div class="chips">${x.staff.map(id => chip(id, x)).join('')}</div>
+    ${x.left.length?`<div class="out">יצאו: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</div>`:''}
+    ${pendHere.length?`<div class="pend">ממתין לאישור: ${pendHere.map(c=>esc(person(c.pid)?.name)).join(', ')}</div>`:''}
+    ${x.alerts.map(a=>`<div class="out" style="color:#ff9a87">${esc(a)}</div>`).join('')}
+  </div>`;
+}
+function chip(id, x){
+  const p = person(id); if (!p) return '';
+  return `<span class="chip ${x.entered.includes(id)?'in':''} ${S.locks[x.d+'|'+id]?'lock':''} ${id===filter?'hl':''}">${esc(p.name)}${p.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}${(x.subs||[]).includes(id)?'<i>מחליף</i>':''}</span>`;
+}
+
+function renderBoard(){
+  const R = compute();
+  const map = new Map(R.days.map(x=>[x.d,x]));
+  const st = S.settings, end = add(st.start, st.days-1);
+  if (!cur) cur = (today() >= st.start && today() <= end) ? today() : st.start;
+  const allAlerts = R.days.flatMap(x => x.alerts.map(a => ({d:x.d, a})));
+  const pend = S.constraints.filter(c=>c.status==='pending');
+  const fp = filter ? person(filter) : null;
+  const myDays = fp ? R.days.filter(x=>x.staff.includes(filter)).length : 0;
+  const weekFrom = add(cur, -pd(cur).getDay());
+  const weekText = Array.from({length:7},(_,i)=>map.get(add(weekFrom,i))).filter(Boolean)
+    .map(x=>`${dname(x.d)}: ${x.staff.map(id=>person(id)?.name).join(', ')}`).join('\n');
+  let body = '', navLabel = '';
+  if (mode === 'grid') body = `<div class="grid ${filter?'dim':''}">${R.days.map(x=>dayCard(x,pend)).join('')}</div>`;
+  if (mode === 'week') {
+    navLabel = `${short(weekFrom)} – ${short(add(weekFrom,6))}`;
+    body = `<div class="scroll"><div class="week ${filter?'dim':''}">${Array.from({length:7},(_,i)=>{ const d = add(weekFrom,i), x = map.get(d);
+      return x ? dayCard(x,pend) : `<div class="day" style="opacity:.4"><div class="dh"><b>${dname(d)}</b></div><span class="out">מחוץ לתקופה</span></div>`; }).join('')}</div></div>`;
+  }
+  if (mode === 'month') {
+    const c = pd(cur), first = fd(new Date(c.getFullYear(), c.getMonth(), 1)), last = fd(new Date(c.getFullYear(), c.getMonth()+1, 0));
+    navLabel = `${MONTHS[c.getMonth()]} ${c.getFullYear()}`;
+    const from = add(first, -pd(first).getDay()), cells = [];
+    for (let d = from; d <= last || pd(d).getDay() !== 0; d = add(d,1)) cells.push(d);
+    body = `<div class="month">${DOW.map(n=>`<div class="mh">${n}</div>`).join('')}${cells.map(d => { const x = map.get(d), inMonth = d >= first && d <= last;
+      if (!x || !inMonth) return `<div class="mc off"><div class="n"><span>${pd(d).getDate()}</span></div></div>`;
+      const ok = x.staff.length >= st.min && !x.alerts.length;
+      return `<div class="mc ${x.alerts.length?'bad':''} ${x.swap?'swap':''} ${d===today()?'today':''}" data-go="${d}" tabindex="0" role="button">
+        <div class="n"><span>${pd(d).getDate()}</span><span class="cnt ${ok?'ok':'no'}">${x.staff.length}</span></div>
+        <div class="names">${x.staff.map(id=>id===filter?`<b>${esc(person(id)?.name)}</b>`:esc(person(id)?.name)).join(' · ')}</div></div>`; }).join('')}</div>`;
+  }
+  if (mode === 'day') {
+    navLabel = dname(cur);
+    const x = map.get(cur);
+    if (!x) body = `<div class="card"><h2>${dname(cur)}</h2><p class="muted">היום הזה מחוץ לתקופת השיבוץ.</p></div>`;
+    else {
+      const appr = S.constraints.filter(c=>c.status==='approved' && c.from<=cur && cur<=c.to);
+      const home = S.people.filter(p=>!x.staff.includes(p.id));
+      const tomorrow = map.get(add(cur,1));
+      body = `<div class="dayv">
+        <div class="card"><h2>${dname(cur)}</h2>
+          <div class="row"><span class="cnt ${x.staff.length>=st.min&&!x.alerts.length?'ok':'no'}">${x.staff.length} מתוך ${st.min} נדרשים</span>${x.swap?'<span class="tag">⇄ יום חילוף</span>':''}</div>
+          ${x.alerts.map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
+          ${isAdmin()?'<button class="pri" id="edit">עריכה ידנית של היום</button>':''}
+        </div>
+        <div class="card"><h3>בעבודה</h3><div class="plist">${x.staff.map(id=>{ const p = person(id); const leaving = tomorrow && !tomorrow.staff.includes(id);
+          return `<div class="prow ${id===filter?'hl':''}"><span><b>${esc(p.name)}</b> ${p.roles.length?`<span class="muted">${esc(p.roles.join(', '))}</span>`:''}</span><span class="muted">${x.entered.includes(id)?'נכנס היום':''}${leaving?' יוצא מחר':''}${S.locks[cur+'|'+id]?' · קבוע ידנית':''}</span></div>`; }).join('')}</div></div>
+        <div class="card"><h3>בבית</h3><div class="chips">${home.map(p=>{ const c = appr.find(a=>a.pid===p.id);
+          return `<span class="chip home ${p.id===filter?'hl':''}">${esc(p.name)}${c?' <i>אילוץ</i>':''}</span>`; }).join('')}</div>
+          ${x.left.length?`<p class="out">יצאו היום: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</p>`:''}</div>
+      </div>`;
+    }
+  }
+  app.innerHTML = `
+  <div class="bar">
+    <div class="seg" role="tablist">${[['grid','כל התקופה'],['day','יום'],['week','שבוע'],['month','חודש']].map(([k,t])=>`<button class="${mode===k?'on':''}" data-mode="${k}">${t}</button>`).join('')}</div>
+    ${mode!=='grid'?`<div class="seg"><button id="prev" aria-label="קודם">→</button><button id="tday">היום</button><button id="next" aria-label="הבא">←</button><b style="align-self:center;padding-inline:8px">${navLabel}</b></div>`:''}
+  </div>
+  <div class="bar">
+    <label>פילטר לפי אדם<select id="flt"><option value="">כולם</option>${S.people.map(p=>`<option value="${p.id}" ${p.id===filter?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+    <button class="pri" id="newc">+ הגשת אילוץ</button>
+    ${isAdmin()?`<a href="${waLink('סידור השבוע:\n'+weekText)}" target="_blank" rel="noopener"><button type="button" class="ok" tabindex="-1">שליחת השבוע לקבוצת וואטסאפ</button></a>`:''}
+  </div>
+  ${fp?`<p><b>${esc(fp.name)}</b> משובץ ב-${myDays} מתוך ${R.days.length} ימים.</p>`:''}
+  ${isAdmin() && (allAlerts.length || pend.length) ? `<div class="alerts">
+    ${pend.length?`<div class="alert warn">${pend.length} בקשות אילוץ ממתינות לאישור. <a href="#requests">לבקשות</a></div>`:''}
+    ${allAlerts.slice(0,6).map(x=>`<div class="alert">${dname(x.d)}: ${esc(x.a)}</div>`).join('')}
+    ${allAlerts.length>6?`<div class="muted">ועוד ${allAlerts.length-6} התראות</div>`:''}
+  </div>`:''}
+  ${mode!=='day'?`<div class="legend"><span><span class="chip in">שם</span> נכנס היום</span><span><span class="chip lock">שם</span> קבוע ידנית</span><span class="tag">⇄ יום חילוף</span><span>לחיצה על יום פותחת אותו</span></div>`:''}
+  ${body}`;
+  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; renderBoard(); });
+  const step = {day:1, week:7}[mode];
+  const move = dir => { if (mode==='month') { const c = pd(cur); cur = fd(new Date(c.getFullYear(), c.getMonth()+dir, 1)); } else cur = add(cur, dir*step); renderBoard(); };
+  document.getElementById('prev')?.addEventListener('click', () => move(-1));
+  document.getElementById('next')?.addEventListener('click', () => move(1));
+  document.getElementById('tday')?.addEventListener('click', () => { cur = today(); renderBoard(); });
+  document.getElementById('edit')?.addEventListener('click', () => dayEditor(cur));
+  document.getElementById('flt').onchange = e => { filter = e.target.value; renderBoard(); };
+  document.getElementById('newc').onclick = () => constraintForm();
+  const goDay = d => { cur = d; mode = 'day'; renderBoard(); window.scrollTo({top:0}); };
+  app.querySelectorAll('.day.click, [data-go]').forEach(el => {
+    const d = el.dataset.d || el.dataset.go;
+    el.onclick = () => goDay(d);
+    el.onkeydown = e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); goDay(d); } };
+  });
+  maybeSuggestPopup();
+}
+
+function maybeSuggestPopup(){
+  if (!isAdmin() || sugShown || dlg.open) return;
+  sugShown = true;
+  const s = suggestions(), crit = s.info.filter(i=>i.lvl==='crit');
+  if (!s.opts.length && !crit.length) return;
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">למערכת יש הצעות לשיפור</h3>
+    ${crit.map(i=>`<div class="alert">${esc(i.title)}</div>`).join('')}
+    ${s.opts.slice(0,2).map(o=>`<div class="alert good">${esc(o.why)}: סבב של ${o.s.st.onDays} ימים, חילוף ב-${swapLabel(o.s.st.swapDays)}</div>`).join('')}
+    <p class="muted">השיבוץ ממשיך לפי ההגדרות שלך. ההצעות הן רק אפשרויות.</p>
+    <div class="row"><button class="pri" id="sgo">לפרטים</button><button id="sx">אחר כך</button></div></div>`);
+  document.getElementById('sx').onclick = () => dlg.close();
+  document.getElementById('sgo').onclick = () => { dlg.close(); location.hash = 'optimize'; };
+}
+
+function renderOptimize(){
+  const s = suggestions(), b = s.base, st = S.settings;
+  const cmp = (lbl, a, v, lowerBetter=true, f=x=>x) => { const cls = v===a ? '' : ((v<a)===lowerBetter ? 'better':'worse');
+    return `<div>${lbl}<b class="${cls}">${f(v)}</b><span class="muted">היום: ${f(a)}</span></div>`; };
+  app.innerHTML = `<h2 style="font-size:clamp(28px,4vw,44px);margin-bottom:8px">${s.opts.length?`נמצאו ${s.opts.length} דרכים לשפר את הסבב`:'הסבב הנוכחי כבר טוב'}</h2>
+  <p class="muted" style="margin-bottom:16px">ההגדרות שלך: סבב של ${st.onDays} ימים, חילוף ב-${swapLabel(st.swapDays)}. המערכת בדקה ${'' }כמה עשרות שילובים של אורך סבב וימי חילוף מול האילוצים המאושרים, והשיבוץ ממשיך לפי ההגדרות שלך עד שתבחר אחרת.</p>
+  <div class="cols" style="margin-bottom:16px">
+  ${s.opts.map((o,i)=>`<div class="card sug"><h3>${esc(o.why)}</h3>
+    <p>סבב של <b>${o.s.st.onDays}</b> ימים, חילוף ב-<b>${swapLabel(o.s.st.swapDays)}</b></p>
+    <div class="cmp">${cmp('חוסרים',b.alerts,o.s.alerts)}${cmp('סטיית הוגנות',b.dev,o.s.dev,true,x=>'±'+x.toFixed(1))}${cmp('נסיעות',b.trips,o.s.trips)}${cmp('רצף ארוך',b.maxStint,o.s.maxStint,true,x=>x+' ימים')}</div>
+    <div class="row"><button class="ok" data-apply="${i}">החלה</button><button data-prev="${i}">תצוגה מקדימה</button></div></div>`).join('') || '<div class="card"><p class="muted">אף שילוב אחר לא נתן תוצאה טובה יותר בלי להוסיף חוסרים.</p></div>'}
+  </div>
+  <h3 style="margin-bottom:10px">תובנות על המבנה</h3>
+  <div class="cols">${s.info.map(i=>`<div class="card sug ${i.lvl}"><b>${esc(i.title)}</b><p class="muted">${esc(i.text)}</p></div>`).join('')}</div>`;
+  app.querySelectorAll('[data-apply]').forEach(btn => btn.onclick = async () => {
+    const o = s.opts[+btn.dataset.apply];
+    const next = {...S.settings, onDays:o.s.st.onDays, swapDays:o.s.st.swapDays};
+    location.hash = 'board';
+    await withAnnounce('שינוי בסבב', () => act('set_settings', {settings:next}, () => { S.settings = next; }));
+  });
+  app.querySelectorAll('[data-prev]').forEach(btn => btn.onclick = () => {
+    const o = s.opts[+btn.dataset.prev];
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">תצוגה מקדימה: סבב ${o.s.st.onDays} ימים, חילוף ב-${swapLabel(o.s.st.swapDays)}</h3>
+      <div class="grid" style="max-height:60vh;overflow:auto">${o.s.R.days.map(x=>`<div class="day ${x.alerts.length?'bad':''} ${x.swap?'swap':''}"><div class="dh"><b>${dname(x.d)}</b></div><div class="chips">${x.staff.map(id=>chip(id,x)).join('')}</div></div>`).join('')}</div>
+      <button id="px">סגירה</button></div>`);
+    document.getElementById('px').onclick = () => dlg.close();
+  });
+}
+
+function impact(c){
+  const before = compute().days;
+  const after = compute(S.settings, [...S.constraints.filter(x=>x.id!==c.id), {...c, status:'approved'}]).days;
+  let until = c.to; for (let k=1;k<=14;k++){ const d = add(c.to,k); if (S.settings.swapDays.includes(pd(d).getDay())) { until = d; break; } }
+  const direct = [], later = [], ins = new Set();
+  after.forEach((a,i) => {
+    const b = before[i];
+    const plus = a.staff.filter(id=>!b.staff.includes(id)), minus = b.staff.filter(id=>!a.staff.includes(id));
+    if (!plus.length && !minus.length) return;
+    if (a.d >= c.from && a.d <= until) { direct.push(a.d); plus.forEach(x=>ins.add(x)); } else later.push(a.d);
+  });
+  const newAlerts = after.reduce((n,a)=>n+a.alerts.length,0) - before.reduce((n,b)=>n+b.alerts.length,0);
+  return {direct, later, ins:[...ins].filter(id=>id!==c.pid), newAlerts};
+}
+const impactText = im => `${im.ins.length?'מחליף ראש בראש: '+im.ins.map(id=>person(id)?.name).join(', ')+' ('+im.direct.length+' ימים).':'אין צורך במחליף.'}${im.later.length?' בהמשך התקופה '+im.later.length+' ימים יזוזו קצת כדי לשמור על הוגנות.':''}${im.newAlerts>0?' יוצר '+im.newAlerts+' התראות חדשות.':''}`;
+
+// אחרי שינוי של אחראי: הודעה מוכנה לקבוצת הוואטסאפ עם מה שהשתנה
+async function withAnnounce(label, fn){
+  const before = new Map(compute().days.map(x=>[x.d,x]));
+  await fn();
+  render();
+  if (!isAdmin()) return;
+  const nm = ids => ids.map(id=>person(id)?.name).filter(Boolean).join(', ');
+  const lines = [];
+  compute().days.forEach(a => { const b = before.get(a.d); if (!b) return;
+    const inn = a.staff.filter(x=>!b.staff.includes(x)), out = b.staff.filter(x=>!a.staff.includes(x));
+    if (inn.length || out.length) lines.push(`${dname(a.d)}: ${inn.length?'בעבודה '+nm(inn):''}${inn.length&&out.length?' · ':''}${out.length?'בבית '+nm(out):''}`); });
+  if (!lines.length) return;
+  const text = `עדכון בסידור המשמרות (${label}):\n${lines.slice(0,20).join('\n')}${lines.length>20?`\nועוד ${lines.length-20} ימים`:''}\n\nכנסו לבדוק איפה אתם משובצים:\n${appLink()}`;
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">לעדכן את הקבוצה?</h3>
+    <p class="muted">השינוי השפיע על ${lines.length} ימים. זו הודעה מוכנה לקבוצת הוואטסאפ:</p>
+    <textarea readonly style="min-height:180px">${esc(text)}</textarea>
+    <div class="row"><button class="pri" id="acopy">העתקה</button>
+    <a href="${waLink(text)}" target="_blank" rel="noopener"><button class="ok" type="button" tabindex="-1">פתיחה בוואטסאפ</button></a>
+    <button id="ax">לא עכשיו</button></div></div>`);
+  document.getElementById('acopy').onclick = async e => { if (await copyText(text)) e.target.textContent = 'הועתק ✓'; };
+  document.getElementById('ax').onclick = () => dlg.close();
+}
+
+function constraintForm(ex){
+  const t = today(), st = S.settings;
+  openDlg(`<form id="cf" style="display:grid;gap:12px">
+    <h3 style="font-size:26px">${ex?'עריכת אילוץ של '+esc(person(ex.pid)?.name):'הגשת אילוץ'}</h3>
+    ${isAdmin()&&!ex?`<label>עבור<select id="cp">${S.people.map(p=>`<option value="${p.id}" ${p.id===S.user?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
+    <div class="row"><label style="flex:1">מתאריך<input type="date" id="cfrom" required value="${ex?ex.from:(st.start>t?st.start:t)}"></label>
+    <label style="flex:1">עד תאריך<input type="date" id="cto" value="${ex?ex.to:''}"></label></div>
+    <label>סוג<select id="ck"><option value="hard">קשיח, ידוע מראש (נכנס לתכנון הסבב)</option><option value="dynamic">דינמי, קרה עכשיו (מחליף ראש בראש, שאר הלוח לא זז)</option></select></label>
+    <label>הסבר קצר<input id="cn" maxlength="120" value="${esc(ex?.note||'')}"></label>
+    <div class="row"><button class="pri">${ex?'שמירה':'שליחה לאישור'}</button><button type="button" id="cx">ביטול</button></div>
+  </form>`);
+  if (ex) document.getElementById('ck').value = ex.kind || 'hard';
+  document.getElementById('cx').onclick = () => dlg.close();
+  document.getElementById('cf').onsubmit = async e => {
+    e.preventDefault();
+    const from = document.getElementById('cfrom').value, to = document.getElementById('cto').value || from;
+    if (to < from) return;
+    if (ex) {
+      const upd = {from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim()};
+      const imp = impactText(impact({...ex, ...upd}));
+      dlg.close();
+      const run = () => act('edit', {id:ex.id, ...upd, impact:imp}, () => { Object.assign(S.constraints.find(c=>c.id===ex.id), upd, isAdmin()?{}:{status:'pending'}); });
+      if (isAdmin()) await withAnnounce('שינוי אילוץ של '+person(ex.pid)?.name, run); else { await run(); render(); }
+      return;
+    }
+    const pid = isAdmin() ? document.getElementById('cp').value : S.user;
+    const c = {id:uid(), pid, from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim(), status:'pending', created:today()};
+    const imp = impactText(impact(c));
+    await act('submit', {pid, from, to, kind:c.kind, note:c.note, impact:imp}, () => { S.constraints.push(c); });
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">הבקשה נשלחה</h3>
+      <p class="muted">${ONLINE?'אחראי השיבוץ קיבל הודעה בטלגרם.':'אחראי השיבוץ יראה אותה בלשונית הבקשות.'} אחרי האישור הלוח יתעדכן לכולם.</p>
+      <button class="pri" id="cx">סגירה</button></div>`);
+    document.getElementById('cx').onclick = () => { dlg.close(); render(); };
+  };
+}
+
+function renderRequests(){
+  const list = (isAdmin() ? S.constraints : S.constraints.filter(c=>c.pid===S.user)).slice().sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1) || a.from.localeCompare(b.from));
+  const lbl = {pending:'ממתין',approved:'אושר',rejected:'נדחה'};
+  app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">${isAdmin()?'בקשות אילוץ':'האילוצים שלי'}</h2><button class="pri" id="newc">+ הגשת אילוץ</button></div>
+  <div class="cols">${list.length ? list.map(c => {
+    const p = person(c.pid); const im = isAdmin() && c.status==='pending' ? impact(c) : null;
+    const msg = im ? `עדכון סידור: ${p?.name} לא זמין ${short(c.from)}–${short(c.to)}. ${im.ins.length?'נכנסים במקומו: '+im.ins.map(id=>person(id)?.name).join(', '):''}` : '';
+    return `<div class="req">
+      <div class="row" style="justify-content:space-between"><b>${esc(p?.name)}</b><span class="st ${c.status}">${lbl[c.status]}</span></div>
+      <div>${short(c.from)}${c.to!==c.from?' – '+short(c.to):''} · ${c.kind==='hard'?'קשיח':'דינמי'}</div>
+      ${c.note?`<div class="muted">${esc(c.note)}</div>`:''}
+      ${im?`<div class="muted">השפעה: ${esc(impactText(im))}</div>
+      <div class="row"><button class="ok" data-a="${c.id}">אישור</button><button class="bad" data-r="${c.id}">דחייה</button>
+      <a href="${waLink(msg)}" target="_blank" rel="noopener" class="muted">נוסח הודעה לוואטסאפ</a></div>`:''}
+      ${isAdmin()?`<div class="row"><button data-e="${c.id}">עריכה</button>${c.status!=='pending'?`<button data-u="${c.id}">החזרה להמתנה</button>`:''}<button data-x="${c.id}">מחיקה</button></div>`:''}
+      ${!isAdmin() && c.status==='pending'?`<div class="row"><button data-e="${c.id}">עריכה</button><button data-x="${c.id}">ביטול הבקשה</button></div>`:''}
+      ${!isAdmin() && c.status==='approved'?`<div class="muted">לשינוי או ביטול של אילוץ שאושר יש לפנות לאחראי השיבוץ.</div>`:''}
+    </div>`; }).join('') : '<p class="muted">אין בקשות.</p>'}</div>`;
+  document.getElementById('newc').onclick = () => constraintForm();
+  const lblA = {approved:'אושר אילוץ', rejected:'נדחה אילוץ', pending:'אילוץ הוחזר להמתנה'};
+  const setSt = async (id, s) => { const c0 = S.constraints.find(x=>x.id===id);
+    await withAnnounce(`${lblA[s]} של ${person(c0?.pid)?.name}`, () => act('decide', {id, status:s}, () => { if (c0) c0.status = s; })); };
+  app.querySelectorAll('[data-e]').forEach(b => b.onclick = () => constraintForm(S.constraints.find(x=>x.id===b.dataset.e)));
+  app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => setSt(b.dataset.a,'approved'));
+  app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => setSt(b.dataset.r,'rejected'));
+  app.querySelectorAll('[data-u]').forEach(b => b.onclick = () => setSt(b.dataset.u,'pending'));
+  app.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const id = b.dataset.x, c0 = S.constraints.find(x=>x.id===id);
+    openDlg(`<div style="display:grid;gap:12px"><p>${isAdmin()?'למחוק את האילוץ של '+esc(person(c0?.pid)?.name)+'?':'לבטל את הבקשה?'} ${c0?.status==='approved'?'הלוח יחושב מחדש.':''}</p><div class="row"><button class="bad" id="cy">כן</button><button id="cn2">לא</button></div></div>`);
+    document.getElementById('cn2').onclick = () => dlg.close();
+    document.getElementById('cy').onclick = async () => { dlg.close();
+      const run = () => act('cancel', {id}, () => { S.constraints = S.constraints.filter(x=>x.id!==id); });
+      if (isAdmin()) await withAnnounce('בוטל אילוץ של '+person(c0?.pid)?.name, run); else { await run(); render(); } };
+  });
+}
+
+function renderFair(){
+  const R = compute(), n = S.settings.days, P = S.people;
+  const target = n * S.settings.min / Math.max(1,P.length);
+  const rows = P.map(p => ({p, w:R.work[p.id], o:R.offDays[p.id], h:n - R.work[p.id] - R.offDays[p.id]})).sort((a,b)=>b.w-a.w);
+  const maxDev = Math.max(0, ...rows.map(r => Math.abs(r.w - target)));
+  app.innerHTML = `
+  <h2 style="font-size:clamp(28px,4vw,44px);margin-bottom:14px">${maxDev<=2?'החלוקה מאוזנת':'יש פער שכדאי לאזן'}: סטייה מקסימלית של ${maxDev.toFixed(1)} ימים מהיעד</h2>
+  <div class="kpis"><div><div class="big">${target.toFixed(1)}</div><div class="muted">ימי עבודה ליעד לכל אדם</div></div>
+  <div><div class="big">${(n-target).toFixed(1)}</div><div class="muted">ימי בית בממוצע</div></div>
+  <div><div class="big">${n}</div><div class="muted">ימים בתקופה</div></div>
+  <div><div class="big">${P.length}</div><div class="muted">אנשים</div></div></div>
+  <div class="legend"><span><span class="chip" style="background:var(--blue)">עבודה</span></span><span><span class="chip" style="background:var(--teal);color:#0b1433">בית</span></span><span><span class="chip" style="background:var(--yel);color:#0b1433">אילוץ</span></span></div>
+  <div class="fair">${rows.map(r => `<div class="fr">
+    <b>${esc(r.p.name)}</b>
+    <div class="fb" title="עבודה ${r.w}, בית ${r.h}, אילוץ ${r.o}"><span style="width:${r.w/n*100}%;background:var(--blue)"></span><span style="width:${r.h/n*100}%;background:var(--teal)"></span><span style="width:${r.o/n*100}%;background:var(--yel)"></span></div>
+    <span class="muted">${r.w} עבודה · ${r.h} בית <b style="color:${Math.abs(r.w-target)>2?'#ff9a87':'var(--teal)'}">${r.w-target>=0?'+':''}${(r.w-target).toFixed(1)}</b></span>
+  </div>`).join('')}</div>
+  <p class="muted" style="margin-top:16px">ימי אילוץ לא נספרים כימי בית. המספר הצבעוני הוא הסטייה מהיעד: חיובי אומר שעבד יותר מחלקו, ואותו המנוע ישחרר ראשון.</p>`;
+}
+
+function dayEditor(d){
+  const x = compute().days.find(y=>y.d===d); if (!x) return;
+  openDlg(`<div style="display:grid;gap:12px">
+    <h3 style="font-size:24px">עריכה ידנית: ${dname(d)}</h3>
+    <p class="muted">"אוטומטי" משאיר את ההחלטה למנוע. קביעה ידנית עוקפת את החישוב, גם אם יש אילוץ.</p>
+    <div class="dayed">${S.people.map(p => { const l = S.locks[d+'|'+p.id] || '';
+      return `<div class="row"><span>${esc(p.name)} ${x.staff.includes(p.id)?'<span class="tag">משובץ</span>':''}</span>
+      <select data-p="${p.id}"><option value="">אוטומטי</option><option value="in" ${l==='in'?'selected':''}>חובה בעבודה</option><option value="out" ${l==='out'?'selected':''}>חובה בבית</option></select></div>`; }).join('')}</div>
+    <div class="row"><button class="pri" id="dsave">שמירה וחישוב מחדש</button><button id="dx">ביטול</button></div></div>`);
+  document.getElementById('dx').onclick = () => dlg.close();
+  document.getElementById('dsave').onclick = async () => {
+    const locks = {};
+    dlg.querySelectorAll('select[data-p]').forEach(s => locks[s.dataset.p] = s.value);
+    dlg.close();
+    await withAnnounce('שינוי ידני ב-'+dname(d), () => act('set_locks', {date:d, locks}, () => { Object.entries(locks).forEach(([pid,v]) => { const k = d+'|'+pid; if (v) S.locks[k] = v; else delete S.locks[k]; }); }));
+  };
+}
+
+function inviteText(p){
+  return `שלום ${p.name}!\nזה הקישור למערכת סידור המשמרות:\n${appLink()}\n\nשם: ${p.name}\nקוד: ${p.code}\n\nשם אפשר לראות את השיבוץ ולהגיש אילוצים.`;
+}
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch(e) {
+    openDlg(`<div style="display:grid;gap:12px"><h3>העתקה</h3><p class="muted">ההעתקה האוטומטית נחסמה. סמנו את הטקסט והעתיקו.</p><textarea id="ct" readonly>${esc(t)}</textarea><button id="cx">סגירה</button></div>`);
+    const ta = document.getElementById('ct'); ta.focus(); ta.select();
+    document.getElementById('cx').onclick = () => dlg.close();
+    return false;
+  }
+}
+function inviteDialog(p){
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">${esc(p.name)} נוסף למערכת</h3>
+    <p>הקוד האישי: <b style="font-size:24px;color:var(--yel)">${esc(p.code)}</b></p>
+    <textarea readonly>${esc(inviteText(p))}</textarea>
+    <div class="row"><button class="pri" id="icopy">העתקת השם והקוד</button>
+    <a href="${waLink(inviteText(p))}" target="_blank" rel="noopener"><button class="ok" type="button" tabindex="-1">פתיחה בוואטסאפ</button></a>
+    <button id="ix">סגירה</button></div></div>`);
+  document.getElementById('icopy').onclick = async e => { if (await copyText(inviteText(p))) e.target.textContent = 'הועתק ✓'; };
+  document.getElementById('ix').onclick = () => dlg.close();
+}
+
+function renderPeople(){
+  const roles = S.settings.roles.map(r=>r.name);
+  const meP = me();
+  app.innerHTML = `<h2 style="font-size:32px;margin-bottom:14px">אנשים והרשאות</h2>
+  <div class="cols" style="margin-bottom:16px">
+  <div class="card"><form id="addp" class="row" style="align-items:end">
+    <label style="flex:1">שם העובד<input id="pn" required maxlength="40"></label>
+    <button class="pri">הוספה וקבלת קוד</button></form>
+    <p class="muted">הקוד נוצר אוטומטית. אחרי ההוספה תוכל להעתיק הודעה עם הקישור, השם והקוד ולשלוח לעובד בוואטסאפ.</p></div>
+  ${ONLINE?`<div class="card"><h3>התראות בטלגרם</h3>
+    <p class="muted">${meP.tg?'הטלגרם שלך מחובר. בקשות חדשות יגיעו אליך עם כפתורי אישור ודחייה.':'חבר את הטלגרם שלך כדי לקבל כל בקשה חדשה ולאשר אותה ישר משם.'} כל אחראי מחובר מקבל את ההתראות. מי שמורידים לו את הרשאת האחראי מפסיק לקבל אותן מיד.</p>
+    <div class="row"><button data-tgl="${meP.id}">${meP.tg?'חיבור מחדש':'חיבור הטלגרם שלי'}</button>${meP.tg?`<button data-tgoff="${meP.id}">ביטול ההתראות שלי</button>`:''}</div></div>`:''}
+  </div>
+  <div class="scroll"><table><thead><tr><th>שם</th><th>קוד</th><th></th>${roles.map(r=>`<th>${esc(r)}</th>`).join('')}<th>אחראי</th>${ONLINE?'<th>טלגרם</th>':''}<th></th></tr></thead><tbody>
+  ${S.people.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.code||'')}</td>
+    <td><div class="row"><button data-copy="${p.id}">העתקה</button><button data-reset="${p.id}" title="קוד חדש">קוד חדש</button></div></td>
+    ${roles.map(r=>`<td><input type="checkbox" style="width:22px;min-height:22px" data-role="${esc(r)}" data-p="${p.id}" ${p.roles.includes(r)?'checked':''} aria-label="${esc(r)}"></td>`).join('')}
+    <td>${p.name===S.main?'<b style="color:var(--yel)">ראשי</b>':`<input type="checkbox" style="width:22px;min-height:22px" data-adm="${p.id}" ${p.admin?'checked':''} aria-label="אחראי">`}</td>
+    ${ONLINE?`<td>${(p.admin||p.name===S.main)?(p.tg?`<div class="row">✓<button data-tgoff="${p.id}">ניתוק</button></div>`:`<button data-tgl="${p.id}">קישור חיבור</button>`):(p.tg?`<button data-tgoff="${p.id}">ניתוק</button>`:'')}</td>`:''}
+    <td>${p.name===S.main||p.id===S.user?'':`<button data-del="${p.id}">הסרה</button>`}</td></tr>`).join('')}
+  </tbody></table></div>`;
+  document.getElementById('addp').onsubmit = async e => { e.preventDefault();
+    const name = document.getElementById('pn').value.trim(); if (!name) return;
+    if (S.people.some(p=>p.name===name)) return toast('כבר יש עובד בשם הזה. הוסף שם משפחה או אות.');
+    const res = await act('add_person', {name}, () => { const code = code6(); S.people.push({id:'p'+uid(), name, code, roles:[], admin:false}); return {code}; });
+    render(); inviteDialog({name, code:res.code});
+  };
+  app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const p = person(b.dataset.copy); if (await copyText(inviteText(p))) { b.textContent = 'הועתק ✓'; setTimeout(()=>b.textContent='העתקה',1500); } });
+  app.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => { const id = b.dataset.reset, p = person(id);
+    const res = await act('reset_code', {id}, () => { p.code = code6(); return {code:p.code}; });
+    render(); inviteDialog({name:p.name, code:res.code}); });
+  const upd = async p => act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin}, () => {});
+  app.querySelectorAll('[data-role]').forEach(c => c.onchange = async () => { const p = person(c.dataset.p);
+    p.roles = c.checked ? [...new Set([...p.roles, c.dataset.role])] : p.roles.filter(r=>r!==c.dataset.role); sugCache = null; await upd(p); });
+  app.querySelectorAll('[data-adm]').forEach(c => c.onchange = async () => { const p = person(c.dataset.adm); p.admin = c.checked; await upd(p); header(); });
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const id = b.dataset.del, p = person(id);
+    openDlg(`<div style="display:grid;gap:12px"><p>להסיר את ${esc(p.name)}? גם האילוצים שלו יימחקו.</p><div class="row"><button class="bad" id="dy">הסרה</button><button id="dn">ביטול</button></div></div>`);
+    document.getElementById('dn').onclick = () => dlg.close();
+    document.getElementById('dy').onclick = async () => { dlg.close();
+      await act('delete_person', {id}, () => { S.people = S.people.filter(x=>x.id!==id); S.constraints = S.constraints.filter(c=>c.pid!==id);
+        Object.keys(S.locks).forEach(k => { if (k.endsWith('|'+id)) delete S.locks[k]; }); });
+      render(); };
+  });
+  app.querySelectorAll('[data-tgl]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.tgl, p = person(id), mine = id === S.user;
+    const j = await act('tg_link', {id});
+    const msg = `${p.name}, זה הקישור לחיבור התראות האחראי בטלגרם. פותחים אותו מהטלפון ולוחצים Start:\n${j.url}`;
+    openDlg(`<div style="display:grid;gap:12px"><h3>חיבור טלגרם${mine?'':' עבור '+esc(p.name)}</h3>
+      <p>${mine?'פתח את הקישור מהטלפון ולחץ <b>Start</b> בבוט:':'שלח ל'+esc(p.name)+' את הקישור. הוא פותח אותו מהטלפון שלו ולוחץ <b>Start</b>:'}</p>
+      <a href="${esc(j.url)}" target="_blank" rel="noopener" style="font-size:18px;word-break:break-all">${esc(j.url)}</a>
+      <p class="muted">הקישור חד פעמי ומתאים רק ל${mine?'ך':esc(p.name)}.</p>
+      <div class="row">${mine?'':`<button class="pri" id="tcopy">העתקה</button><a href="${waLink(msg)}" target="_blank" rel="noopener"><button class="ok" type="button" tabindex="-1">שליחה בוואטסאפ</button></a>`}<button id="tx">סגירה</button></div></div>`);
+    document.getElementById('tcopy')?.addEventListener('click', async e => { if (await copyText(msg)) e.target.textContent = 'הועתק ✓'; });
+    document.getElementById('tx').onclick = () => { dlg.close(); render(); };
+  });
+  app.querySelectorAll('[data-tgoff]').forEach(b => b.onclick = async () => { await act('tg_off', {id:b.dataset.tgoff}); render(); });
+}
+
+function renderSettings(){
+  const st = S.settings;
+  app.innerHTML = `<h2 style="font-size:32px;margin-bottom:14px">הגדרות שיבוץ</h2>
+  <form id="sf" class="cols">
+    <div class="card"><h3>תקופה ואיוש</h3>
+      <label>תחילת התקופה<input type="date" id="s1" value="${st.start}" required></label>
+      <label>מספר ימים<input type="number" id="s2" min="1" max="366" value="${st.days}"></label>
+      <label>מינימום אנשים ביום<input type="number" id="s3" min="1" value="${st.min}"></label>
+      <label>אורך סבב (ימים רצופים בעבודה לפני שחרור)<input type="number" id="s4" min="1" value="${st.onDays}"></label>
+    </div>
+    <div class="card"><h3>ימי חילוף</h3><p class="muted">רק בימים האלה אנשים נכנסים ויוצאים בסבב. כניסה ביום אחר מסומנת כחילוף חריג.</p>
+      <div class="row">${DOW.map((n,i)=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:22px;min-height:22px" data-sw="${i}" ${st.swapDays.includes(i)?'checked':''}>${n}</label>`).join('')}</div>
+    </div>
+    <div class="card"><h3>תפקידים נדרשים בכל יום</h3>
+      <div id="rl" style="display:grid;gap:8px">${st.roles.map((r,i)=>`<div class="row"><input data-rn="${i}" value="${esc(r.name)}" style="flex:2"><input type="number" min="0" data-rc="${i}" value="${r.count}" style="flex:1"><button type="button" data-rd="${i}">הסרה</button></div>`).join('')}</div>
+      <button type="button" id="radd">+ תפקיד</button>
+    </div>
+    <div class="card"><button class="pri">שמירה וחישוב מחדש</button>
+      ${ONLINE?'':'<button type="button" class="bad" id="reset">איפוס לנתוני דוגמה</button><p class="sample">בהדגמה כל הנתונים הם נתוני דוגמה ונשמרים רק בדפדפן הזה.</p>'}</div>
+  </form>`;
+  const read = () => {
+    const next = JSON.parse(JSON.stringify(st));
+    next.start = document.getElementById('s1').value || st.start;
+    next.days = Math.min(366, Math.max(1, +document.getElementById('s2').value || st.days));
+    next.min = Math.max(1, +document.getElementById('s3').value || st.min);
+    next.onDays = Math.max(1, +document.getElementById('s4').value || st.onDays);
+    next.swapDays = [...app.querySelectorAll('[data-sw]')].filter(c=>c.checked).map(c=>+c.dataset.sw);
+    next.roles = st.roles.map((r,i) => ({name:app.querySelector(`[data-rn="${i}"]`).value.trim()||r.name, count:Math.max(0,+app.querySelector(`[data-rc="${i}"]`).value||0)}));
+    return next;
+  };
+  const renames = next => st.roles.map((r,i)=>[r.name, next.roles[i]?.name]).filter(([a,b])=>b && a!==b);
+  const persist = async next => {
+    const ren = renames(next);
+    await act('set_settings', {settings:next}, () => { S.settings = next; });
+    for (const [a,b] of ren) for (const p of S.people.filter(p=>p.roles.includes(a))) { p.roles = p.roles.map(x=>x===a?b:x); await act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin}, ()=>{}); }
+  };
+  document.getElementById('radd').onclick = async () => { const n = read(); n.roles.push({name:'תפקיד חדש', count:1}); await persist(n); renderSettings(); };
+  app.querySelectorAll('[data-rd]').forEach(b => b.onclick = async () => { const n = read(); const r = n.roles.splice(+b.dataset.rd,1)[0];
+    await persist(n);
+    for (const p of S.people.filter(p=>p.roles.includes(r.name))) { p.roles = p.roles.filter(x=>x!==r.name); await act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin}, ()=>{}); }
+    renderSettings(); });
+  document.getElementById('sf').onsubmit = async e => { e.preventDefault(); const n = read(); location.hash='board'; await withAnnounce('שינוי בהגדרות השיבוץ', () => persist(n)); };
+  document.getElementById('reset')?.addEventListener('click', () => { const u = S.user; S = sample(); S.user = u; save(); sugCache = null; render(); });
+}
+
+document.addEventListener('click', e => { if (e.target.id === 'logout') {
+  if (ONLINE) { call('logout').catch(()=>{}); token = null; try { localStorage.removeItem(TKEY); } catch(x){} }
+  S.user = null; save(); location.hash=''; render(); } });
+addEventListener('hashchange', render);
+
+async function boot(data){
+  if (ONLINE) {
+    S = {settings:{start:today(),days:1,min:1,onDays:7,swapDays:[0],roles:[]}, people:[], constraints:[], locks:{}, user:null, main:''};
+    try { token = localStorage.getItem(TKEY); } catch(e){}
+    if (token) { try { await refresh(); } catch(e){} }
+    render();
+    setInterval(async () => { if (document.hidden || dlg.open || !token) return; try { await refresh(); render(); } catch(e){} }, 60000);
+  } else {
+    S = (data && data.people) ? data : (load() || sample());
+    window.claude?.hot?.snapshot?.(() => S);
+    render();
+  }
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
