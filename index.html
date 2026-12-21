@@ -33,7 +33,7 @@ a{color:var(--teal)}
 <style>
 header{border-bottom:3px solid var(--yel);background:linear-gradient(100deg,#000 0%,#03140a 45%,#00532a 100%);position:relative;overflow:hidden}
 header{min-height:128px}
-header .panther{position:absolute;inset-inline-end:12px;bottom:0;width:min(42vw,300px);color:#000;pointer-events:none;transform:scaleX(-1);filter:drop-shadow(0 0 2px rgba(0,200,100,.55)) drop-shadow(0 0 1px rgba(212,175,55,.6))}
+header .panther{position:absolute;inset-inline-end:0;bottom:-2px;width:min(48vw,380px);pointer-events:none;filter:drop-shadow(0 0 3px rgba(0,180,90,.45))}
 @media(max-width:600px){header .panther{width:46vw;opacity:.55}}
 header .wrap{position:relative;z-index:1}
 .logo{display:flex;align-items:center;gap:10px}.logo svg{width:64px;color:var(--yel)}
@@ -49,7 +49,12 @@ nav a.on{background:var(--green);color:#fff;font-weight:700;box-shadow:inset 0 -
 </style>
 <div class="demo" id="demo" hidden>מצב הדגמה: נתוני דוגמה שנשמרים רק בדפדפן הזה. אחרי ההתקנה לפי המדריך, כולם רואים את אותו לוח.</div>
 <header>
-  <svg class="panther" viewBox="0 0 200 80" aria-hidden="true"><path fill="currentColor" d="M8 44 L13 37 L16 28 L21 33 L27 30 L33 33 C44 30 60 27 80 29 C104 31 128 29 146 33 C160 36 170 43 176 49 C182 43 188 33 186 21 C185 15 190 13 193 19 C197 33 191 50 179 58 L177 76 L168 76 L170 60 C160 58 150 56 142 54 L137 76 L128 76 L130 54 C112 54 92 54 78 52 L71 76 L62 76 L64 52 C56 52 48 50 44 50 L40 76 L31 76 L34 52 C27 52 21 51 17 49 L10 48 Z"/><circle cx="21" cy="39" r="1.8" fill="#d4af37"/></svg>
+  <svg class="panther" viewBox="0 0 320 104" aria-hidden="true"><g transform="translate(4 92) rotate(-35) scale(1.1)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0a6b33"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(30 96) rotate(-70) scale(0.9)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0f8a42"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(250 98) rotate(-150) scale(1.0)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0a6b33"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(292 94) rotate(-115) scale(0.8)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0c7a3a"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(150 100) rotate(-95) scale(0.7)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#085a2b"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g>
+<path fill="#000" d="M44 86 C48 66 82 56 132 56 C172 56 202 52 218 44 C228 34 238 28 248 27 L252 17 L259 25 L266 24 L272 15 L275 28 C283 34 288 42 286 49 C282 54 273 56 265 55 C261 62 265 70 275 77 C285 83 300 84 303 92 L44 93 Z"/>
+<path d="M48 88 C22 94 6 86 8 70 C10 58 24 55 27 64" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round"/>
+<path d="M120 60 C140 64 170 64 196 58" fill="none" stroke="#163b26" stroke-width="1.5" opacity=".8"/>
+<ellipse cx="270" cy="37" rx="3.2" ry="2" fill="#3dff8a"/><ellipse cx="270" cy="37" rx="7" ry="4.5" fill="#3dff8a" opacity=".25"/>
+<path d="M279 47 L285 48" stroke="#2a2a2a" stroke-width="1"/></svg>
   <div class="wrap">
     <h1 class="logo"><span style="color:#fff">סידור</span> <span>משמרות</span></h1>
     <div id="who"></div>
@@ -91,6 +96,7 @@ main{padding-block:20px 60px}
 .fgrid{display:grid;gap:12px;padding:6px 0 14px}
 .tagb{min-height:36px;padding:0 12px;border-radius:99px;background:#07170e;border:1px solid var(--line);font-weight:500;font-size:14px}
 .tagb.on{background:var(--yel);color:#0a0a0a;border-color:var(--yel);font-weight:700}
+.hbox{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;background:#07170e}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--dim);margin:10px 0 16px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:8px;min-width:940px}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -146,10 +152,10 @@ table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px so
 const API_URL = 'https://qkpzsbdqhrotdqsbojha.supabase.co/functions/v1/api';
 
 const ONLINE = !!API_URL;
-const DEMO_MAIN = 'רן';
+const DEMO_MAIN = 'סיימון';
 const DOW = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
-const KEY = 'shifts-demo-v2', TKEY = 'shifts-token';
+const KEY = 'shifts-demo-v3', TKEY = 'shifts-token';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
 const fd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -160,22 +166,39 @@ const uid = () => Math.random().toString(36).slice(2,9);
 const code6 = () => String(100000 + Math.floor(Math.random()*900000));
 const today = () => fd(new Date());
 
+const DEFAULT_RULES = {
+  cover:[{role:'מפקד בכיר', covers:['מפקד','לוחם']},{role:'מפקד', covers:['לוחם']}],
+  hummers:[{name:'האמר 1', needs:[['מפקד'],['נהג','נהג מבצעי']]},{name:'האמר 2', needs:[['מפקד'],['נהג','נהג מבצעי'],['חובש']]}]
+};
 function sample(){
-  const names = [['רן',['חובש']],['דניאל',[]],['יוסי',['נהג']],['אורי',[]],['מיכאל',['חובש']],['עומר',[]],['נועם',['נהג']],['איתי',[]],['שגיא',[]],['טל',['חובש']],['אלון',[]],['בן',['נהג']]];
-  const people = names.map(([n,r],i) => ({id:'p'+i, name:n, roles:r, admin:n===DEMO_MAIN, code:String(100000+i*11111)}));
+  const names = [['סיימון',['לוחם']],['גבאי',['מפקד בכיר']],['אבוטבול',['נהג מבצעי']],['אופק אטיאס',['נהג']],['אורקס',['מפקד','נהג']],['אלמקייס',['נהג מבצעי']],['אמיר',['מפקד']],['ארליך',['נווט']],['ביטאו',['לוחם']],['גיא מאור',['מפקד בכיר']],['דגש',['לוחם','נהג']],['אלון',['נהג מבצעי']],['רון לוי',['נהג מבצעי']],['ווסר',['חובש']],['חסיד',['מפקד']],['אשוח',['לוחם','נווט']],['אביתר',['חובש']],['מופז',['מפקד']],['ירדן',['מפקד']],['רופי',['נהג']],['מיכאל',['נהג מבצעי']],['בר עברי',['חובש','נהג']],['יונתן קישי',['חובש']],['ספי',['לוחם']],['עומר',['חובש']]];
+  const people = names.map(([n,r],i) => ({id:'p'+i, name:n, roles:r, admin:n===DEMO_MAIN, fair:false, code:String(100000+i*11111).slice(0,6)}));
   return {
-    settings:{start:'2027-01-03', days:42, min:6, onDays:7, swapDays:[0,4], roles:[{name:'חובש',count:1},{name:'נהג',count:1}]},
+    settings:normSettings({start:'2027-01-03', days:42, min:10, onDays:7, minRest:7, flex:0, live:false, swapMode:'weekday', swapDays:[0,4],
+      roles:[{name:'מפקד בכיר',count:1,max:1},{name:'מפקד',count:3},{name:'נהג מבצעי',count:1},{name:'נהג',count:2},{name:'חובש',count:2},{name:'נווט',count:0},{name:'לוחם',count:2}],
+      ...DEFAULT_RULES}),
     people,
     constraints:[
       {id:uid(),pid:'p3',from:'2027-01-10',to:'2027-01-14',kind:'hard',note:'חתונה של אח',status:'approved',created:'2026-12-20'},
-      {id:uid(),pid:'p1',from:'2027-01-19',to:'2027-01-21',kind:'dynamic',note:'מבחן באוניברסיטה',status:'pending',created:'2026-12-21'},
-      {id:uid(),pid:'p9',from:'2027-01-24',to:'2027-01-30',kind:'hard',note:'חופשה מתוכננת',status:'approved',created:'2026-12-18'}
+      {id:uid(),pid:'p8',from:'2027-01-19',to:'2027-01-21',kind:'dynamic',note:'מבחן באוניברסיטה',status:'approved',created:'2026-12-21'},
+      {id:uid(),pid:'p13',from:'2027-01-24',to:'2027-01-30',kind:'hard',note:'חופשה מתוכננת',status:'approved',created:'2026-12-18'}
     ],
     locks:{}, user:null, main:DEMO_MAIN
   };
 }
 
-let S, token = null;
+let S, token = null, lastKey = '';
+// ברירות מחדל להגדרות חדשות
+function normSettings(st){
+  st = {...st};
+  st.roles = (st.roles||[]).map(r => ({name:r.name, count:r.count|0, max:r.max|0}));
+  st.swapMode = st.swapMode || 'weekday'; st.swapDays = st.swapDays || [0,4];
+  st.flex = st.flex|0; st.minRest = st.minRest|0 || st.onDays || 1;
+  st.cover = st.cover || [];
+  st.hummers = st.hummers || [];
+  st.hseed = st.hseed || {};
+  return st;
+}
 const save = () => { if (ONLINE) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
 const load = () => { try { const v = localStorage.getItem(KEY); return v ? JSON.parse(v) : null; } catch(e){ return null; } };
 
@@ -195,8 +218,9 @@ async function call(action, payload = {}){
 }
 async function refresh(){
   const j = await call('state');
-  S = {...S, people:j.people, constraints:j.constraints, locks:j.locks, settings:j.settings, user:j.me, main:j.main};
-  sugCache = null;
+  const k = JSON.stringify([j.people, j.constraints, j.locks, j.settings]);
+  if (k !== lastKey) { sugCache = null; lastKey = k; }
+  S = {...S, people:j.people, constraints:j.constraints, locks:j.locks, settings:normSettings(j.settings), user:j.me, main:j.main};
 }
 // פעולה: בשרת אם מחובר, אחרת מקומית
 async function act(action, payload, local){
@@ -213,56 +237,109 @@ function toast(msg){
 }
 
 // ===== מנוע השיבוץ =====
-// שלב 1: תכנון הסבב מול אילוצים קשיחים (ידועים מראש).
-// שלב 2: כל אילוץ דינמי מאושר מקבל מחליף ראש בראש לימים שלו בלבד, ושאר הלוח לא זז.
-function compute(st = S.settings, cons = S.constraints){
+// מי יכול למלא איזה תפקיד: התפקיד שלו, או תפקיד שמוגדר בהגדרות "יכול למלא גם".
+function makeCovers(st){
+  const m = {}; (st.cover||[]).forEach(c => m[c.role] = c.covers||[]);
+  return (pid, r) => { const rs = person(pid)?.roles||[]; return rs.includes(r) || rs.some(x => (m[x]||[]).includes(r)); };
+}
+const slotList = st => st.roles.flatMap(r => Array(Math.max(0, r.count|0)).fill(r.name));
+// שיבוץ אנשים לתקנים (כל אדם ממלא תקן אחד בלבד)
+function matchSlots(slots, people, covers){
+  const owner = new Array(slots.length).fill(null);
+  const tryP = (pid, seen) => {
+    for (let s=0;s<slots.length;s++){
+      if (seen.has(s) || !covers(pid, slots[s])) continue;
+      seen.add(s);
+      if (owner[s]===null || tryP(owner[s], seen)) { owner[s] = pid; return true; }
+    }
+    return false;
+  };
+  people.forEach(pid => tryP(pid, new Set()));
+  return {owner, used:new Set(owner.filter(Boolean)), missing:slots.filter((_,s)=>owner[s]===null)};
+}
+const maxOK = (st, staff, pid) => st.roles.every(r => !(r.max > 0) || !(person(pid)?.roles||[]).includes(r.name) ||
+  staff.filter(x => (person(x)?.roles||[]).includes(r.name)).length < r.max);
+
+// ימי חילוף: ימים קבועים בשבוע, או מחזורי (כל X ימים, עם סבב ראשון באורך אחר)
+function swapFn(st, dates){
+  if (st.swapMode === 'periodic') {
+    const per = Math.max(1, st.period || st.onDays), first = Math.max(1, st.firstLen || per);
+    return i => i === 0 || (i >= first && (i - first) % per === 0);
+  }
+  return i => i === 0 || (st.swapDays||[]).includes(pd(dates[i]).getDay());
+}
+
+const AUTO = {key:'', st:null};
+function resolveSettings(st, cons = S.constraints, locks = S.locks){
+  if (st.swapMode !== 'auto') return st;
+  const key = JSON.stringify([st, cons.filter(c=>c.status==='approved'), locks, S.people.map(p=>[p.id,p.roles])]);
+  if (AUTO.key === key) return AUTO.st;
+  const flex = st.flex|0, opts = [];
+  [[0],[0,4],[0,3],[0,2,4],[0,3,5],[1,4],[2,5],[0,1,2,3,4,5,6]].forEach(sw => opts.push({...st, swapMode:'weekday', swapDays:sw}));
+  for (let per = Math.max(1, st.onDays - Math.max(1,flex)); per <= st.onDays + Math.max(1,flex); per++)
+    for (let f = 1; f <= per; f++) opts.push({...st, swapMode:'periodic', period:per, firstLen:f});
+  let best = null;
+  opts.forEach(o => { const m = metricsRaw(o, cons, locks); const sc = m.alerts*100 + m.dev*8 + m.trips*0.6 + Math.max(0, m.maxStint - st.onDays - flex)*20;
+    if (!best || sc < best.sc) best = {sc, o}; });
+  AUTO.key = key; AUTO.st = {...best.o, autoPicked:true};
+  return AUTO.st;
+}
+const compute = (st = S.settings, cons = S.constraints, locks = S.locks) => computeRaw(resolveSettings(st, cons, locks), cons, locks);
+
+// שלב 1: תכנון הסבב מול אילוצים קשיחים. שלב 2: מחליף ראש בראש לאילוצים דינמיים.
+function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const P = S.people;
+  const covers = makeCovers(st), slots = slotList(st);
   const approved = cons.filter(c => c.status === 'approved');
   const hard = approved.filter(c => c.kind !== 'dynamic');
   const dyn = approved.filter(c => c.kind === 'dynamic').sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
   const offIn = list => (pid, d) => list.some(c => c.pid === pid && c.from <= d && d <= c.to);
   const offHard = offIn(hard), off = offIn(approved);
-  const lock = (d, pid) => S.locks[d+'|'+pid];
+  const lock = (d, pid) => locksIn[d+'|'+pid];
+  const lock1 = () => undefined; // קביעות ידניות לא משנות את תכנון הסבב, רק מוחלפות ראש בראש בשלב 2
   const dates = Array.from({length:st.days}, (_,i) => add(st.start, i));
-  const isSwap = (d,i) => i === 0 || st.swapDays.includes(pd(d).getDay());
-  const hasRole = (pid, r) => (person(pid)?.roles || []).includes(r);
+  const isSwap = swapFn(st, dates);
+  const flex = st.flex|0, cap = st.onDays + flex, dueAt = Math.max(1, st.onDays - flex), minRest = Math.max(1, st.minRest|0 || 1);
   const stint = {}, work = {}, rest = {};
   P.forEach(p => { stint[p.id]=0; work[p.id]=0; rest[p.id]=99; });
-  const nextSwap = i => { for (let j=i+1;j<dates.length;j++) if (st.swapDays.includes(pd(dates[j]).getDay())) return j; return dates.length; };
+  const nextSwap = i => { for (let j=i+1;j<dates.length;j++) if (isSwap(j)) return j; return dates.length; };
   let prev = [];
   const plan = [];
 
   dates.forEach((d, i) => {
-    const swap = isSwap(d,i);
-    let staff = prev.filter(pid => lock(d,pid) !== 'out' && !(offHard(pid,d) && lock(d,pid) !== 'in'));
-    P.forEach(p => { if (lock(d,p.id)==='in' && !staff.includes(p.id)) staff.push(p.id); });
-    const ns = nextSwap(i), justLeft = new Set();
-    const avail = pid => !staff.includes(pid) && !offHard(pid,d) && lock(d,pid) !== 'out';
+    const swap = isSwap(i);
+    const justLeft = new Set();
+    let staff = prev.filter(pid => lock1(d,pid) !== 'out' && !(offHard(pid,d) && lock1(d,pid) !== 'in'));
+    // אף אחד לא עושה שני סבבים ברצף: מי שהגיע לתקרה יוצא גם אם אין מחליף
+    staff = staff.filter(pid => { if (stint[pid] >= cap && lock1(d,pid) !== 'in') { justLeft.add(pid); return false; } return true; });
+    if (swap && i > 0) staff = staff.filter(pid => { if (stint[pid] >= dueAt && lock1(d,pid) !== 'in') { justLeft.add(pid); return false; } return true; });
+    P.forEach(p => { if (lock1(d,p.id)==='in' && !staff.includes(p.id)) staff.push(p.id); });
+    const ns = nextSwap(i);
     const reach = pid => { let k=0; for (let j=i;j<Math.min(ns,dates.length);j++){ if (offHard(pid,dates[j])) break; k++; } return k; };
-    const cands = (back=false) => P.map(p=>p.id).filter(pid => avail(pid) && (back || !justLeft.has(pid)))
-      .sort((a,b) => (justLeft.has(a)-justLeft.has(b)) || (reach(b)-reach(a)) || (work[a]-work[b]) || (rest[b]-rest[a]));
-    if (swap && i > 0) {
-      const due = staff.filter(pid => stint[pid] >= st.onDays && lock(d,pid) !== 'in').sort((a,b)=>stint[b]-stint[a]);
-      const pool = cands().filter(pid => rest[pid] >= 1);
-      due.slice(0, pool.length).forEach(pid => { staff = staff.filter(x=>x!==pid); justLeft.add(pid); });
-    }
-    const addOne = pid => { staff.push(pid); justLeft.delete(pid); };
+    const base = pid => !staff.includes(pid) && !offHard(pid,d) && lock1(d,pid) !== 'out' && maxOK(st, staff, pid);
+    const lvl0 = pid => base(pid) && !justLeft.has(pid) && rest[pid] >= minRest;
+    const lvl1 = pid => base(pid) && justLeft.has(pid) && stint[pid] < cap;
+    const sortC = arr => arr.sort((a,b) => (reach(b)-reach(a)) || (work[a]-work[b]) || (rest[b]-rest[a]));
+    const pick = f => sortC(P.map(p=>p.id).filter(pid => lvl0(pid) && f(pid)))[0] || sortC(P.map(p=>p.id).filter(pid => lvl1(pid) && f(pid)))[0];
     const added = [];
-    st.roles.forEach(r => {
-      while (staff.filter(pid=>hasRole(pid,r.name)).length < r.count) {
-        const c = cands().find(pid => hasRole(pid, r.name)) || cands(true).find(pid => hasRole(pid, r.name));
-        if (!c) break;
-        if (staff.length >= st.min) {
-          const rm = staff.filter(pid => !hasRole(pid,r.name) && lock(d,pid)!=='in' && !added.includes(pid)).sort((a,b)=>work[b]-work[a])[0];
-          if (!rm) break;
-          staff = staff.filter(x=>x!==rm);
-        }
-        addOne(c); added.push(c);
+    const addOne = pid => { staff.push(pid); added.push(pid); };
+    // תקנים לפי תפקידים
+    const dead = new Set();
+    for (let guard = 0; guard < 60; guard++) {
+      const mm = matchSlots(slots, staff, covers);
+      const need = mm.missing.find(r => !dead.has(r));
+      if (!need) break;
+      const c = pick(pid => covers(pid, need));
+      if (!c) { dead.add(need); continue; }
+      if (staff.length >= st.min) {
+        const rm = staff.filter(pid => !mm.used.has(pid) && lock1(d,pid)!=='in' && !added.includes(pid)).sort((a,b)=>work[b]-work[a])[0];
+        if (rm) staff = staff.filter(x=>x!==rm);
       }
-    });
-    while (staff.length < st.min) { const c = cands()[0] || cands(true)[0]; if (!c) break; addOne(c); }
+      addOne(c);
+    }
+    while (staff.length < st.min) { const c = pick(() => true); if (!c) break; addOne(c); }
     P.forEach(p => {
-      if (staff.includes(p.id)) { stint[p.id]++; work[p.id]++; rest[p.id]=0; }
+      if (staff.includes(p.id)) { stint[p.id] = (prev.includes(p.id) ? stint[p.id] : 0) + 1; work[p.id]++; rest[p.id]=0; }
       else { stint[p.id]=0; rest[p.id]++; }
     });
     plan.push(staff);
@@ -272,25 +349,45 @@ function compute(st = S.settings, cons = S.constraints){
   // שלב 2: ראש בראש לאילוצים דינמיים
   const wk = {}; P.forEach(p => wk[p.id] = plan.reduce((n,s)=>n+(s.includes(p.id)?1:0),0));
   const subs = new Set();
+  const deficit = staff => matchSlots(slots, staff, covers).missing.length;
   dyn.forEach(c => {
-    // המחליף נשאר עד יום החילוף הבא אחרי סוף האילוץ, כדי שלא תהיה נסיעה באמצע השבוע
-    let end = c.to; for (let k=1;k<=14;k++){ const d = add(c.to,k); if (st.swapDays.includes(pd(d).getDay())) break; end = d; }
+    let end = c.to; for (let k=1;k<=14;k++){ const j = dates.indexOf(add(c.to,k)); if (j >= 0 && isSwap(j)) break; end = add(c.to,k); }
     const idx = dates.map((d,i)=>i).filter(i => dates[i] >= c.from && dates[i] <= end && plan[i].includes(c.pid) && lock(dates[i],c.pid) !== 'in');
     if (!idx.length) return;
-    const roles = person(c.pid)?.roles || [];
-    const needRole = i => roles.filter(r => { const req = st.roles.find(x=>x.name===r)?.count || 0; return req && plan[i].filter(pid=>pid!==c.pid && hasRole(pid,r)).length < req; });
-    const fits = (y, i) => !plan[i].includes(y) && !off(y, dates[i]) && lock(dates[i], y) !== 'out' && needRole(i).every(r => hasRole(y, r));
-    const pick = list => P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i))).sort((a,b)=>wk[a]-wk[b])[0];
-    const whole = pick(idx);
+    const fits = (y, i) => { if (plan[i].includes(y) || off(y, dates[i]) || lock(dates[i], y) === 'out') return false;
+      const without = plan[i].filter(x=>x!==c.pid); return maxOK(st, without, y) && deficit([...without, y]) <= deficit(plan[i]); };
+    const pick2 = list => P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i))).sort((a,b)=>wk[a]-wk[b])[0];
+    const whole = pick2(idx);
     idx.forEach(i => {
-      const y = whole || pick([i]);
+      const y = whole || pick2([i]);
       plan[i] = plan[i].filter(x => x !== c.pid);
       if (y) { plan[i].push(y); subs.add(y+'|'+i); wk[y]++; }
       wk[c.pid]--;
     });
   });
 
-  // סיכום: מי נכנס, מי יצא ולמה, התראות
+  // שלב 3: קביעות ידניות של אחראי, ראש בראש בלי להזיז את שאר הלוח
+  const lockSub = {}, lockRm = {};
+  dates.forEach((d, i) => {
+    plan[i].filter(pid => lock(d,pid) === 'out').forEach(x => {
+      plan[i] = plan[i].filter(z => z !== x); wk[x]--;
+      const fitsL = y => !plan[i].includes(y) && y !== x && !off(y,d) && lock(d,y) !== 'out' && maxOK(st, plan[i], y) && deficit([...plan[i], y]) <= deficit([...plan[i], x]);
+      const prevY = lockSub[(i-1)+'|'+x];
+      const y = (prevY && fitsL(prevY)) ? prevY : P.map(p=>p.id).filter(fitsL).sort((a,b)=>wk[a]-wk[b])[0];
+      if (y) { plan[i].push(y); subs.add(y+'|'+i); lockSub[i+'|'+x] = y; wk[y]++; }
+    });
+    P.forEach(p => {
+      if (lock(d,p.id) !== 'in' || plan[i].includes(p.id)) return;
+      plan[i].push(p.id); wk[p.id]++;
+      if (plan[i].length <= st.min) return;
+      const mm = matchSlots(slots, plan[i], covers);
+      const ok = z => z !== p.id && !mm.used.has(z) && lock(d,z) !== 'in';
+      const prevR = lockRm[(i-1)+'|'+p.id];
+      const rm = (prevR && plan[i].includes(prevR) && ok(prevR)) ? prevR : plan[i].filter(ok).sort((a,b)=>wk[b]-wk[a])[0];
+      if (rm) { plan[i] = plan[i].filter(z => z !== rm); lockRm[i+'|'+p.id] = rm; wk[rm]--; }
+    });
+  });
+
   const out = [];
   let maxStint = 0; const run = {};
   dates.forEach((d, i) => {
@@ -298,9 +395,11 @@ function compute(st = S.settings, cons = S.constraints){
     const entered = i ? staff.filter(x => !prevS.includes(x)) : [];
     const left = prevS.filter(x => !staff.includes(x)).map(pid => ({pid, why:
       off(pid,d) ? 'אילוץ' : lock(d,pid)==='out' ? 'הוצא ידנית' : subs.has(pid+'|'+(i-1)) ? 'סוף החלפה' : 'סוף סבב'}));
-    const swap = isSwap(d,i), alerts = [];
+    const swap = isSwap(i), alerts = [];
     if (staff.length < st.min) alerts.push(`חסרים ${st.min-staff.length} אנשים`);
-    st.roles.forEach(r => { const n = staff.filter(pid=>hasRole(pid,r.name)).length; if (n < r.count) alerts.push(`חסר ${r.name}`); });
+    const miss = matchSlots(slots, staff, covers).missing;
+    [...new Set(miss)].forEach(r => { const n = miss.filter(x=>x===r).length; alerts.push(`חסר ${r}${n>1?' ×'+n:''}`); });
+    st.roles.forEach(r => { if (r.max > 0) { const n = staff.filter(pid=>(person(pid)?.roles||[]).includes(r.name)).length; if (n > r.max) alerts.push(`יותר מדי ${r.name} (${n})`); } });
     const offSwap = !swap && entered.length > 0;
     if (offSwap) alerts.push('חילוף חריג מחוץ ליום חילוף');
     staff.filter(pid => off(pid,d)).forEach(pid => alerts.push(`${person(pid)?.name} שובץ למרות אילוץ`));
@@ -309,22 +408,48 @@ function compute(st = S.settings, cons = S.constraints){
   });
   const workOut = {}, offDays = {};
   P.forEach(p => { workOut[p.id] = plan.reduce((n,s)=>n+(s.includes(p.id)?1:0),0); offDays[p.id] = dates.filter(d => off(p.id,d)).length; });
-  return {days:out, work:workOut, offDays, maxStint};
+  return {days:out, work:workOut, offDays, maxStint, st};
 }
 
+// ===== האמרים =====
+function rng(seedStr){ let h = 1779033703 ^ seedStr.length; for (let i=0;i<seedStr.length;i++){ h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+function hummers(x, st = S.settings){
+  const H = (st.hummers||[]).filter(h => h.name);
+  if (!H.length) return null;
+  const covers = makeCovers(st);
+  const r = rng(x.d + '|' + ((st.hseed||{})[x.d]||0) + '|' + x.staff.slice().sort().join());
+  const pool = x.staff.slice().sort(() => 0).map(v=>[r(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
+  const groups = H.map(h => ({name:h.name, members:[], missing:[]}));
+  const slots = [];
+  H.forEach((h,hi) => (h.needs||[]).forEach(alt => slots.push({hi, alt})));
+  const used = new Set();
+  const elig = s => pool.filter(pid => !used.has(pid) && s.alt.some(a => covers(pid, a)));
+  slots.sort((a,b) => elig(a).length - elig(b).length);
+  slots.forEach(s => { const e = elig(s); if (!e.length) { groups[s.hi].missing.push(s.alt.join('/')); return; }
+    const pid = e[Math.floor(r()*e.length)]; used.add(pid); groups[s.hi].members.push({pid, as:s.alt.find(a=>covers(pid,a))}); });
+  pool.filter(pid => !used.has(pid)).forEach(pid => { const g = groups.slice().sort((a,b)=>a.members.length-b.members.length)[0]; g.members.push({pid, as:''}); });
+  return groups;
+}
+const hummerText = (x, g) => `🚙 האמרים ל${dname(x.d)}\n` + g.map(h => `\n*${h.name}*\n` + h.members.map(m => `• ${person(m.pid)?.name}${m.as?' ('+m.as+')':''}`).join('\n') + (h.missing.length?`\n⚠️ חסר: ${h.missing.join(', ')}`:'')).join('\n');
+
 // ===== הצעות ייעול =====
-function metrics(st){
-  const R = compute(st), P = S.people, n = st.days;
+function metricsRaw(st, cons = S.constraints, locks = S.locks){
+  const R = computeRaw(st, cons, locks), P = S.people, n = st.days;
   const target = n * st.min / Math.max(1,P.length);
   return {
     st, R,
-    alerts: R.days.reduce((a,x)=>a+x.alerts.length,0),
+    alerts: R.days.reduce((a,x)=>a+x.alerts.filter(t=>!t.startsWith('חילוף חריג')).length,0),
     trips: R.days.slice(1).reduce((a,x)=>a+x.entered.length,0),
     dev: Math.max(0, ...P.map(p => Math.abs(R.work[p.id]-target))),
     maxStint: R.maxStint
   };
 }
-const swapLabel = arr => arr.slice().sort().map(i=>DOW[i]).join('+') || 'ללא';
+const metrics = (st, cons, locks) => metricsRaw(resolveSettings(st, cons, locks), cons, locks);
+const swapLabel = arr => (arr||[]).slice().sort().map(i=>DOW[i]).join('+') || 'ללא';
+const sumLabel = st => st.swapMode === 'periodic'
+  ? `סבב של ${st.onDays} ימים, חילוף כל ${st.period||st.onDays} ימים${(st.firstLen && st.firstLen !== (st.period||st.onDays)) ? `, סבב ראשון ${st.firstLen} ימים` : ''}`
+  : `סבב של ${st.onDays} ימים, חילוף ב-${swapLabel(st.swapDays)}`;
 let sugCache = null;
 function suggestions(){
   if (sugCache) return sugCache;
@@ -339,23 +464,22 @@ function suggestions(){
   else out.push({lvl:'info', title:`בממוצע לכל אחד ${homeAvg.toFixed(0)} ימי בית מול ${workAvg.toFixed(0)} ימי עבודה`,
     text:`הממוצע נקבע לפי ${M} אנשים ביום מתוך ${N}. שינוי אורך הסבב לא משנה אותו. מה שהסבב משנה זה כמה שווה החלוקה, כמה נסיעות יש, וכמה ימים ברצף כל אחד נמצא בחוץ. כל אדם שמורידים מהמינימום היומי מוסיף בממוצע ${(st.days/N).toFixed(1)} ימי בית לכל אחד.`});
   // צווארי בקבוק בתפקידים
+  const cv = makeCovers(st);
   st.roles.forEach(r => {
-    const h = P.filter(p=>p.roles.includes(r.name)).length;
+    const h = P.filter(p=>cv(p.id, r.name)).length;
     if (!r.count) return;
     if (h < r.count) out.push({lvl:'crit', title:`אין מספיק אנשים עם תפקיד ${r.name}`, text:`צריך ${r.count} ביום ויש רק ${h}. חלק מהימים יישארו בלי ${r.name}.`});
     else if (r.count/h > share + 0.05) out.push({lvl:'warn', title:`מי שמוגדר ${r.name} יעבוד יותר מכולם`,
       text:`יש ${h} עם תפקיד ${r.name} וצריך ${r.count} ביום, אז כל אחד מהם עובד לפחות ${Math.round(r.count/h*100)}% מהימים, לעומת ${Math.round(share*100)}% בממוצע. הסמכה של עוד אדם אחד תוריד את זה ל-${Math.round(r.count/(h+1)*100)}%.`});
   });
   // סימולציה של סבבים חלופיים
-  const swaps = [[0],[0,4],[0,3],[0,2,4],[0,3,5],[0,1,2,3,4,5,6],st.swapDays];
-  const lens = [3,4,5,6,7,8,10,14];
-  const seen = new Set(), sims = [];
-  lens.forEach(L => swaps.forEach(sw => {
-    const k = L+'|'+sw.slice().sort().join();
-    if (seen.has(k)) return; seen.add(k);
-    if (L === st.onDays && sw.slice().sort().join() === st.swapDays.slice().sort().join()) return;
-    sims.push(metrics({...st, onDays:L, swapDays:sw}));
-  }));
+  const cur0 = resolveSettings(st);
+  const swaps = [[0],[0,4],[0,3],[0,2,4],[0,3,5]];
+  const lens = [4,5,6,7,8,10,14];
+  const seen = new Set([sumLabel(cur0)]), sims = [];
+  const tryS = o => { const k = sumLabel(o); if (seen.has(k)) return; seen.add(k); sims.push(metricsRaw(o)); };
+  lens.forEach(L => { swaps.forEach(sw => tryS({...st, swapMode:'weekday', onDays:L, swapDays:sw}));
+    for (let f = Math.max(1, L-3); f <= L; f++) tryS({...st, swapMode:'periodic', onDays:L, period:L, firstLen:f}); });
   const ok = s => s.alerts <= base.alerts;
   const fairest = sims.filter(ok).sort((a,b)=>a.dev-b.dev || a.trips-b.trips)[0];
   const fewestTrips = sims.filter(s=>ok(s) && s.dev <= base.dev + 1).sort((a,b)=>a.trips-b.trips || a.dev-b.dev)[0];
@@ -413,11 +537,11 @@ function header(){
   document.getElementById('who').innerHTML = u
     ? `<span>${esc(u.name)}${isAdmin()?' · <b style="color:var(--yel)">אחראי שיבוץ</b>':''}</span><button id="logout">יציאה</button>` : '';
   const pend = S.constraints.filter(c=>c.status==='pending').length;
-  const nOpts = isAdmin() ? suggestions().opts.length : 0;
+  const nOpts = isAdmin() && sugCache ? sugCache.opts.length : 0;
   const tabs = !u ? [] : [
-    ['board','לוח שיבוץ'],['fair','הוגנות'],
+    ['board','לוח שיבוץ'], ...((isAdmin() || u.fair) ? [['fair','הוגנות']] : []),
     ['requests', isAdmin() ? `בקשות${pend?` <span class="badge">${pend}</span>`:''}` : 'האילוצים שלי'],
-    ...(isAdmin() ? [['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:#0a0a0a">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
+    ...(isAdmin() ? [['forecast','חיזוי'],['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:#0a0a0a">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
   ];
   document.getElementById('nav').innerHTML = tabs.map(([k,t]) => `<a href="#${k}" class="${view===k?'on':''}">${t}</a>`).join('');
 }
@@ -425,11 +549,12 @@ function header(){
 function render(){
   if (S.user && !me()) S.user = null;
   const h = location.hash.slice(1);
-  view = ['board','fair','requests','optimize','people','settings'].includes(h) ? h : 'board';
-  if (!isAdmin() && ['people','settings','optimize'].includes(view)) view = 'board';
+  view = ['board','fair','requests','optimize','forecast','people','settings'].includes(h) ? h : 'board';
+  if (!isAdmin() && ['people','settings','optimize','forecast'].includes(view)) view = 'board';
+  if (view === 'fair' && !isAdmin() && !me()?.fair) view = 'board';
   header();
   if (!me()) return renderLogin();
-  ({board:renderBoard, fair:renderFair, requests:renderRequests, optimize:renderOptimize, people:renderPeople, settings:renderSettings})[view]();
+  ({board:renderBoard, forecast:renderForecast, fair:renderFair, requests:renderRequests, optimize:renderOptimize, people:renderPeople, settings:renderSettings})[view]();
 }
 
 function renderLogin(){
@@ -440,7 +565,7 @@ function renderLogin(){
     <label>קוד אישי<input id="lcode" inputmode="numeric" autocomplete="off" required></label>
     <button class="pri">כניסה</button>
     <div id="lerr" class="alert" hidden></div>
-    ${ONLINE?'':'<p class="sample">בהדגמה: רן (אחראי ראשי) עם קוד 100000, דניאל עם קוד 111111. שאר הקודים מופיעים בלשונית "אנשים".</p>'}
+    ${ONLINE?'':'<p class="sample">בהדגמה: סיימון (אחראי ראשי) עם קוד 100000, גבאי עם קוד 111111. שאר הקודים מופיעים בלשונית "אנשים".</p>'}
   </form>
   <div class="card"><h3>איך זה עובד</h3>
     <p class="muted">נכנסים עם השם והקוד שקיבלתם מאחראי השיבוץ. אפשר לראות את הלוח ולהגיש אילוץ. הבקשה נשלחת לאחראי לאישור, ואחרי האישור הלוח מתעדכן לכולם עם מחליף ראש בראש.</p></div></div>`;
@@ -482,6 +607,72 @@ function chip(id, x){
   return `<span class="chip ${x.entered.includes(id)?'in':''} ${S.locks[x.d+'|'+id]?'lock':''} ${match(id)?'hl':''}">${esc(p.name)}${p.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}${(x.subs||[]).includes(id)?'<i>מחליף</i>':''}</span>`;
 }
 
+// ===== תצוגת יום: עריכה מהירה והאמרים (משותף ללוח ולחיזוי) =====
+function realCtx(){
+  return {locks:S.locks, editable:isAdmin(), sandbox:false,
+    apply: (pid, from, to, mode) => withAnnounce(`${mode==='in'?'שיבוץ':mode==='out'?'הוצאה':'ביטול קביעה'} של ${person(pid)?.name}`,
+      () => act('lock_range', {pid, from, to, mode}, () => { for (let d = from; d <= to; d = add(d,1)) { const k = d+'|'+pid; if (mode) S.locks[k] = mode; else delete S.locks[k]; } }))};
+}
+function weekHummers(R, from){
+  const days = Array.from({length:7},(_,i)=>R.days.find(x=>x.d===add(from,i))).filter(Boolean);
+  return days.map(x => { const g = hummers(x, R.st); return g ? hummerText(x, g) : ''; }).filter(Boolean).join('\n\n───────\n\n');
+}
+function dayDetail(d, map, ctx){
+  const st = S.settings, x = map.get(d);
+  if (!x) return `<div class="card"><h2>${dname(d)}</h2><p class="muted">היום הזה מחוץ לתקופת השיבוץ.</p></div>`;
+  const appr = S.constraints.filter(c=>c.status==='approved' && c.from<=d && d<=c.to);
+  const home = S.people.filter(p=>!x.staff.includes(p.id));
+  const tomorrow = map.get(add(d,1));
+  const g = hummers(x);
+  return `<div class="dayv">
+    <div class="card"><h2>${dname(d)}</h2>
+      <div class="row"><span class="cnt ${x.staff.length>=st.min&&!x.alerts.length?'ok':'no'}">${x.staff.length} מתוך ${st.min} נדרשים</span>${x.swap?'<span class="tag">⇄ יום חילוף</span>':''}</div>
+      ${x.alerts.map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
+      ${ctx.editable?'<p class="muted">לחיצה על "הוצאה" ליד מי שבעבודה, או על שם של מי שבבית, משנה את השיבוץ ליום אחד או לטווח ימים.</p>':''}
+    </div>
+    <div class="card"><h3>בעבודה (${x.staff.length})</h3><div class="plist">${x.staff.map(id=>{ const p = person(id); const leaving = tomorrow && !tomorrow.staff.includes(id); const lk = ctx.locks[d+'|'+id];
+      return `<div class="prow ${match(id)?'hl':''}"><span><b>${esc(p.name)}</b> ${p.roles.length?`<span class="muted">${esc(p.roles.join(', '))}</span>`:''}<br><span class="muted">${x.entered.includes(id)?'נכנס היום ':''}${leaving?'יוצא מחר ':''}${(x.subs||[]).includes(id)?'מחליף ':''}${lk?'· קבוע ידנית':''}</span></span>
+        ${ctx.editable?`<span class="row">${lk?`<button data-qc="${id}">ביטול קביעה</button>`:''}<button data-qo="${id}">הוצאה</button></span>`:''}</div>`; }).join('')}</div></div>
+    <div class="card"><h3>בבית (${home.length})</h3><div class="chips">${home.map(p=>{ const c = appr.find(a=>a.pid===p.id); const lk = ctx.locks[d+'|'+p.id];
+      return ctx.editable ? `<button type="button" class="tagb ${match(p.id)?'on':''}" data-qi="${p.id}">${esc(p.name)}${c?' · אילוץ':''}${lk==='out'?' · הוצא ידנית':''}</button>`
+        : `<span class="chip home ${match(p.id)?'hl':''}">${esc(p.name)}${c?' <i>אילוץ</i>':''}</span>`; }).join('')}</div>
+      ${x.left.length?`<p class="out">יצאו היום: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</p>`:''}</div>
+    ${g?`<div class="card hum"><h3>האמרים</h3>
+      ${g.map(h=>`<div class="hbox"><b>${esc(h.name)}</b><div class="chips">${h.members.map(m=>`<span class="chip">${esc(person(m.pid)?.name)}${m.as?`<i>${esc(m.as)}</i>`:''}</span>`).join('')}</div>${h.missing.length?`<div class="out" style="color:#ff9a87">חסר: ${esc(h.missing.join(', '))}</div>`:''}</div>`).join('')}
+      <div class="row"><button class="pri" id="hcopy">העתקה</button><a href="${waLink(hummerText(x,g))}" target="_blank" rel="noopener"><button type="button" class="ok" tabindex="-1">וואטסאפ</button></a>${ctx.editable&&!ctx.sandbox?'<button id="hshuf">ערבוב מחדש</button>':''}</div>
+    </div>`:''}
+  </div>`;
+}
+function bindDayDetail(d, map, ctx, redraw){
+  const x = map.get(d); if (!x) return;
+  const nextSwapDay = () => { const days = [...map.values()]; const i = days.findIndex(y=>y.d===d); for (let j=i+1;j<days.length;j++) if (days[j].swap) return add(days[j].d,-1); return days[days.length-1].d; };
+  const endDay = () => [...map.keys()].pop();
+  const open = (pid, mode) => {
+    const p = person(pid), lbl = {out:'הוצאה מהעבודה', in:'שיבוץ לעבודה', '':'ביטול קביעה ידנית'}[mode];
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${lbl}: ${esc(p.name)}</h3>
+      <div class="row"><label style="flex:1">מתאריך<input type="date" id="qf" value="${d}"></label><label style="flex:1">עד תאריך<input type="date" id="qt" value="${d}"></label></div>
+      <div class="row"><button type="button" data-qr="day">רק היום</button><button type="button" data-qr="swap">עד יום החילוף הבא</button><button type="button" data-qr="end">עד סוף התקופה</button></div>
+      <p class="muted">${mode==='out'?'המערכת תכניס מחליף אוטומטית לימים האלה.':mode==='in'?'המערכת תתאים את השאר סביבו.':'החזרת הימים האלה להחלטת המנוע.'}${ctx.sandbox?' זה שינוי בחיזוי בלבד, הלוח האמיתי לא משתנה.':''}</p>
+      <div class="row"><button class="pri" id="qy">אישור</button><button id="qn">ביטול</button></div></div>`);
+    dlg.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { document.getElementById('qt').value = {day:d, swap:nextSwapDay(), end:endDay()}[b.dataset.qr]; });
+    document.getElementById('qn').onclick = () => dlg.close();
+    document.getElementById('qy').onclick = async () => {
+      const from = document.getElementById('qf').value || d, to = document.getElementById('qt').value || from;
+      if (to < from) return;
+      dlg.close(); await ctx.apply(pid, from, to, mode); if (ctx.sandbox) redraw();
+    };
+  };
+  app.querySelectorAll('[data-qo]').forEach(b => b.onclick = () => open(b.dataset.qo, 'out'));
+  app.querySelectorAll('[data-qi]').forEach(b => b.onclick = () => open(b.dataset.qi, 'in'));
+  app.querySelectorAll('[data-qc]').forEach(b => b.onclick = () => open(b.dataset.qc, ''));
+  const g = hummers(x);
+  document.getElementById('hcopy')?.addEventListener('click', async e => { if (await copyText(hummerText(x, g))) e.target.textContent = 'הועתק ✓'; });
+  document.getElementById('hshuf')?.addEventListener('click', async () => {
+    const n = {...S.settings, hseed:{...(S.settings.hseed||{}), [d]:((S.settings.hseed||{})[d]||0)+1}};
+    await act('set_settings', {settings:n}, () => { S.settings = n; }); redraw();
+  });
+}
+
 function renderBoard(){
   const R = compute();
   const map = new Map(R.days.map(x=>[x.d,x]));
@@ -516,25 +707,7 @@ function renderBoard(){
   }
   if (mode === 'day') {
     navLabel = dname(cur);
-    const x = map.get(cur);
-    if (!x) body = `<div class="card"><h2>${dname(cur)}</h2><p class="muted">היום הזה מחוץ לתקופת השיבוץ.</p></div>`;
-    else {
-      const appr = S.constraints.filter(c=>c.status==='approved' && c.from<=cur && cur<=c.to);
-      const home = S.people.filter(p=>!x.staff.includes(p.id));
-      const tomorrow = map.get(add(cur,1));
-      body = `<div class="dayv">
-        <div class="card"><h2>${dname(cur)}</h2>
-          <div class="row"><span class="cnt ${x.staff.length>=st.min&&!x.alerts.length?'ok':'no'}">${x.staff.length} מתוך ${st.min} נדרשים</span>${x.swap?'<span class="tag">⇄ יום חילוף</span>':''}</div>
-          ${x.alerts.map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
-          ${isAdmin()?'<button class="pri" id="edit">עריכה ידנית של היום</button>':''}
-        </div>
-        <div class="card"><h3>בעבודה</h3><div class="plist">${x.staff.map(id=>{ const p = person(id); const leaving = tomorrow && !tomorrow.staff.includes(id);
-          return `<div class="prow ${match(id)?'hl':''}"><span><b>${esc(p.name)}</b> ${p.roles.length?`<span class="muted">${esc(p.roles.join(', '))}</span>`:''}</span><span class="muted">${x.entered.includes(id)?'נכנס היום':''}${leaving?' יוצא מחר':''}${S.locks[cur+'|'+id]?' · קבוע ידנית':''}</span></div>`; }).join('')}</div></div>
-        <div class="card"><h3>בבית</h3><div class="chips">${home.map(p=>{ const c = appr.find(a=>a.pid===p.id);
-          return `<span class="chip home ${match(p.id)?'hl':''}">${esc(p.name)}${c?' <i>אילוץ</i>':''}</span>`; }).join('')}</div>
-          ${x.left.length?`<p class="out">יצאו היום: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</p>`:''}</div>
-      </div>`;
-    }
+    body = dayDetail(cur, map, realCtx());
   }
   app.innerHTML = `
   <div class="bar">
@@ -544,6 +717,7 @@ function renderBoard(){
   <div class="bar">
     <button class="pri" id="newc">+ הגשת אילוץ</button>
     ${isAdmin()?`<a href="${waLink('סידור השבוע:\n'+weekText)}" target="_blank" rel="noopener"><button type="button" class="ok" tabindex="-1">שליחת השבוע לקבוצת וואטסאפ</button></a>`:''}
+    ${(S.settings.hummers||[]).length?'<button type="button" id="hweek">העתקת האמרים לשבוע</button>':''}
   </div>
   ${S.settings.live?'':`<div class="alert warn" style="margin-bottom:12px"><b>טרום סבב:</b> אילוצים נכנסים ומאושרים אוטומטית, בלי התראות. ${isAdmin()?'<button id="golive" class="pri" style="margin-inline-start:8px">מעבר ל-LIVE</button>':'אפשר להגיש, לשנות ולבטל אילוצים בחופשיות.'}</div>`}
   ${filterPanel()}
@@ -561,7 +735,8 @@ function renderBoard(){
   document.getElementById('prev')?.addEventListener('click', () => move(-1));
   document.getElementById('next')?.addEventListener('click', () => move(1));
   document.getElementById('tday')?.addEventListener('click', () => { cur = today(); renderBoard(); });
-  document.getElementById('edit')?.addEventListener('click', () => dayEditor(cur));
+  if (mode === 'day') bindDayDetail(cur, map, realCtx(), renderBoard);
+  document.getElementById('hweek')?.addEventListener('click', async e => { if (await copyText(weekHummers(R, weekFrom))) e.target.textContent = 'הועתק ✓'; });
   bindFilter(renderBoard);
   document.getElementById('golive')?.addEventListener('click', () => goLive());
   document.getElementById('newc').onclick = () => constraintForm();
@@ -574,6 +749,80 @@ function renderBoard(){
   maybeSuggestPopup();
 }
 
+// ===== לוח חיזוי: משחק עם אפשרויות בלי לשנות את ההגדרות =====
+let FC = null, fcDay = null;
+const PRESETS = [[7,7],[4,8],[5,5],[6,6],[8,6],[10,4],[14,14],[3,4]];
+function renderForecast(){
+  const st = S.settings;
+  if (!FC) FC = {onDays:st.onDays, minRest:st.minRest||1, flex:st.flex|0, min:st.min, swapMode:st.swapMode||'weekday', swapDays:[...(st.swapDays||[])], period:st.period||st.onDays, firstLen:st.firstLen||st.period||st.onDays, locks:{}};
+  const fst = {...st, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
+  const locks = {...S.locks, ...FC.locks};
+  Object.keys(FC.locks).forEach(k => { if (FC.locks[k] === '') delete locks[k]; });
+  const rs = resolveSettings(fst, S.constraints, locks);
+  const m = metricsRaw(rs, S.constraints, locks), b = metrics(st);
+  const N = S.people.length, cycle = FC.onDays + FC.minRest, capacity = N * FC.onDays / cycle;
+  const cmp = (lbl, a, v, f=x=>x) => { const cls = v===a ? '' : (v<a ? 'better':'worse'); return `<div>${lbl}<b class="${cls}">${f(v)}</b><span class="muted">היום: ${f(a)}</span></div>`; };
+  const map = new Map(m.R.days.map(x=>[x.d,x]));
+  const nLocks = Object.keys(FC.locks).length;
+  app.innerHTML = `<h2 style="font-size:clamp(28px,4vw,44px);margin-bottom:6px">חיזוי: מה יקרה אם…</h2>
+  <p class="muted" style="margin-bottom:14px">כאן משחקים עם סבבים ושיבוצים בלי לשנות את הלוח האמיתי. רק אחראי רואה את המסך הזה.</p>
+  <div class="cols" style="margin-bottom:16px">
+    <div class="card"><h3>תבנית סבב</h3>
+      <div class="chips">${PRESETS.map(([w,h])=>`<button type="button" class="tagb ${FC.onDays===w&&FC.minRest===h?'on':''}" data-pre="${w},${h}">${w} עבודה / ${h} בית</button>`).join('')}</div>
+      <div class="row"><label style="flex:1">ימי עבודה<input type="number" id="fw" min="1" value="${FC.onDays}"></label><label style="flex:1">ימי בית<input type="number" id="fh" min="1" value="${FC.minRest}"></label><label style="flex:1">גמישות ±<input type="number" id="ff" min="0" max="3" value="${FC.flex}"></label></div>
+      <label>מינימום אנשים ביום<input type="number" id="fm" min="1" value="${FC.min}"></label>
+      <label>ימי חילוף<select id="fmode"><option value="weekday">ימים קבועים בשבוע</option><option value="periodic">מחזורי</option><option value="auto">אוטומטי</option></select></label>
+      <div id="fx-weekday" class="row">${DOW.map((n,i)=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:22px;min-height:22px" data-fsw="${i}" ${FC.swapDays.includes(i)?'checked':''}>${n}</label>`).join('')}</div>
+      <div id="fx-periodic" class="row"><label style="flex:1">חילוף כל<input type="number" id="fper" min="1" value="${FC.period}"></label><label style="flex:1">סבב ראשון<input type="number" id="ffirst" min="1" value="${FC.firstLen}"></label></div>
+      ${FC.swapMode==='auto'?`<p style="color:var(--yel)"><b>המערכת בחרה: ${esc(sumLabel(rs))}</b></p>`:''}
+    </div>
+    <div class="card"><h3>התוצאה</h3>
+      <div class="cmp">${cmp('חוסרים',b.alerts,m.alerts)}${cmp('סטיית הוגנות',b.dev,m.dev,x=>'±'+x.toFixed(1))}${cmp('נסיעות',b.trips,m.trips)}${cmp('רצף ארוך',b.maxStint,m.maxStint,x=>x+' ימים')}</div>
+      ${capacity < FC.min ? `<div class="alert">עם ${N} אנשים ותבנית ${FC.onDays}/${FC.minRest}, יש בממוצע רק ${capacity.toFixed(1)} אנשים זמינים ביום, פחות מהמינימום (${FC.min}). צריך יותר ימי עבודה, פחות ימי בית או מינימום נמוך יותר.</div>`
+        : `<div class="alert good">התבנית אפשרית: בממוצע ${capacity.toFixed(1)} זמינים ביום מול ${FC.min} נדרשים.</div>`}
+      ${nLocks?`<p class="muted">${nLocks} שינויים ידניים בחיזוי. <button type="button" id="fclr">ניקוי</button></p>`:''}
+      <div class="row"><button class="pri" id="fapply">החלה על הלוח האמיתי</button><button id="freset">חזרה להגדרות הנוכחיות</button></div>
+    </div>
+  </div>
+  ${fcDay ? dayDetail(fcDay, map, fcCtx()) + '<div class="row" style="margin:12px 0"><button id="fback">חזרה לכל הימים</button></div>' :
+    `<p class="muted" style="margin-bottom:8px">לחיצה על יום פותחת אותו לעריכה בחיזוי.</p><div class="grid">${m.R.days.map(x=>`<div class="day click ${x.alerts.filter(t=>!t.startsWith('חילוף חריג')).length?'bad':''} ${x.swap?'swap':''}" data-fd="${x.d}" tabindex="0" role="button"><div class="dh"><b>${dname(x.d)}</b><span class="cnt">${x.staff.length}</span></div>${x.swap?'<span class="tag">⇄ חילוף</span>':''}<div class="chips">${x.staff.map(id=>chip(id,x)).join('')}</div>${x.alerts.map(a=>`<div class="out" style="color:#ff9a87">${esc(a)}</div>`).join('')}</div>`).join('')}</div>`}`;
+  const modeSel = document.getElementById('fmode'); modeSel.value = FC.swapMode;
+  ['weekday','periodic'].forEach(k => document.getElementById('fx-'+k).style.display = FC.swapMode===k ? '' : 'none');
+  const num = (id, def) => Math.max(id==='ff'?0:1, +document.getElementById(id).value || def);
+  const upd = () => { FC.onDays = num('fw', FC.onDays); FC.minRest = num('fh', FC.minRest); FC.flex = Math.min(3, num('ff', 0)); FC.min = num('fm', FC.min);
+    FC.swapMode = modeSel.value; FC.swapDays = [...app.querySelectorAll('[data-fsw]')].filter(c=>c.checked).map(c=>+c.dataset.fsw);
+    FC.period = num('fper', FC.onDays); FC.firstLen = num('ffirst', FC.period); renderForecast(); };
+  app.querySelectorAll('#fw,#fh,#ff,#fm,#fmode,#fper,#ffirst,[data-fsw]').forEach(el => el.onchange = upd);
+  app.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const [w,h] = b.dataset.pre.split(',').map(Number); FC.onDays = w; FC.minRest = h; if (FC.swapMode==='periodic') { FC.period = w; FC.firstLen = w; } renderForecast(); });
+  app.querySelectorAll('[data-fd]').forEach(el => { const go = () => { fcDay = el.dataset.fd; renderForecast(); window.scrollTo({top:0}); }; el.onclick = go; el.onkeydown = e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); go(); } }; });
+  document.getElementById('fback')?.addEventListener('click', () => { fcDay = null; renderForecast(); });
+  document.getElementById('fclr')?.addEventListener('click', () => { FC.locks = {}; renderForecast(); });
+  document.getElementById('freset').onclick = () => { FC = null; fcDay = null; renderForecast(); };
+  if (fcDay) bindDayDetail(fcDay, map, fcCtx(), renderForecast);
+  document.getElementById('fapply').onclick = () => {
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">להחיל את החיזוי?</h3><p>${esc(sumLabel(rs))}, ${FC.minRest} ימי בית לפחות, מינימום ${FC.min} ביום.</p>
+      ${nLocks?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fal" checked style="width:22px;min-height:22px"> להחיל גם את ${nLocks} השינויים הידניים</label>`:''}
+      <div class="row"><button class="pri" id="fy">החלה</button><button id="fn">ביטול</button></div></div>`);
+    document.getElementById('fn').onclick = () => dlg.close();
+    document.getElementById('fy').onclick = async () => {
+      const withLocks = document.getElementById('fal')?.checked;
+      dlg.close();
+      const next = {...S.settings, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
+      const lk = {...FC.locks};
+      location.hash = 'board';
+      await withAnnounce('שינוי בסבב', async () => {
+        await act('set_settings', {settings:next}, () => { S.settings = next; });
+        if (withLocks) for (const [k, v] of Object.entries(lk)) { const [d, pid] = k.split('|'); await act('lock_range', {pid, from:d, to:d, mode:v}, () => { if (v) S.locks[k] = v; else delete S.locks[k]; }); }
+      });
+      FC = null; fcDay = null;
+    };
+  };
+}
+function fcCtx(){
+  return {locks:{...S.locks, ...FC.locks}, editable:true, sandbox:true,
+    apply: async (pid, from, to, mode) => { for (let d = from; d <= to; d = add(d,1)) FC.locks[d+'|'+pid] = mode; }};
+}
+
 function maybeSuggestPopup(){
   if (!isAdmin() || sugShown || dlg.open) return;
   sugShown = true;
@@ -581,7 +830,7 @@ function maybeSuggestPopup(){
   if (!s.opts.length && !crit.length) return;
   openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">למערכת יש הצעות לשיפור</h3>
     ${crit.map(i=>`<div class="alert">${esc(i.title)}</div>`).join('')}
-    ${s.opts.slice(0,2).map(o=>`<div class="alert good">${esc(o.why)}: סבב של ${o.s.st.onDays} ימים, חילוף ב-${swapLabel(o.s.st.swapDays)}</div>`).join('')}
+    ${s.opts.slice(0,2).map(o=>`<div class="alert good">${esc(o.why)}: ${esc(sumLabel(o.s.st))}</div>`).join('')}
     <p class="muted">השיבוץ ממשיך לפי ההגדרות שלך. ההצעות הן רק אפשרויות.</p>
     <div class="row"><button class="pri" id="sgo">לפרטים</button><button id="sx">אחר כך</button></div></div>`);
   document.getElementById('sx').onclick = () => dlg.close();
@@ -593,10 +842,10 @@ function renderOptimize(){
   const cmp = (lbl, a, v, lowerBetter=true, f=x=>x) => { const cls = v===a ? '' : ((v<a)===lowerBetter ? 'better':'worse');
     return `<div>${lbl}<b class="${cls}">${f(v)}</b><span class="muted">היום: ${f(a)}</span></div>`; };
   app.innerHTML = `<h2 style="font-size:clamp(28px,4vw,44px);margin-bottom:8px">${s.opts.length?`נמצאו ${s.opts.length} דרכים לשפר את הסבב`:'הסבב הנוכחי כבר טוב'}</h2>
-  <p class="muted" style="margin-bottom:16px">ההגדרות שלך: סבב של ${st.onDays} ימים, חילוף ב-${swapLabel(st.swapDays)}. המערכת בדקה ${'' }כמה עשרות שילובים של אורך סבב וימי חילוף מול האילוצים המאושרים, והשיבוץ ממשיך לפי ההגדרות שלך עד שתבחר אחרת.</p>
+  <p class="muted" style="margin-bottom:16px">ההגדרות שלך: ${esc(sumLabel(resolveSettings(st)))}${st.swapMode==='auto'?' (נבחר אוטומטית)':''}. המערכת בדקה ${'' }כמה עשרות שילובים של אורך סבב וימי חילוף מול האילוצים המאושרים, והשיבוץ ממשיך לפי ההגדרות שלך עד שתבחר אחרת.</p>
   <div class="cols" style="margin-bottom:16px">
   ${s.opts.map((o,i)=>`<div class="card sug"><h3>${esc(o.why)}</h3>
-    <p>סבב של <b>${o.s.st.onDays}</b> ימים, חילוף ב-<b>${swapLabel(o.s.st.swapDays)}</b></p>
+    <p><b>${esc(sumLabel(o.s.st))}</b></p>
     <div class="cmp">${cmp('חוסרים',b.alerts,o.s.alerts)}${cmp('סטיית הוגנות',b.dev,o.s.dev,true,x=>'±'+x.toFixed(1))}${cmp('נסיעות',b.trips,o.s.trips)}${cmp('רצף ארוך',b.maxStint,o.s.maxStint,true,x=>x+' ימים')}</div>
     <div class="row"><button class="ok" data-apply="${i}">החלה</button><button data-prev="${i}">תצוגה מקדימה</button></div></div>`).join('') || '<div class="card"><p class="muted">אף שילוב אחר לא נתן תוצאה טובה יותר בלי להוסיף חוסרים.</p></div>'}
   </div>
@@ -604,13 +853,13 @@ function renderOptimize(){
   <div class="cols">${s.info.map(i=>`<div class="card sug ${i.lvl}"><b>${esc(i.title)}</b><p class="muted">${esc(i.text)}</p></div>`).join('')}</div>`;
   app.querySelectorAll('[data-apply]').forEach(btn => btn.onclick = async () => {
     const o = s.opts[+btn.dataset.apply];
-    const next = {...S.settings, onDays:o.s.st.onDays, swapDays:o.s.st.swapDays};
+    const next = {...S.settings, onDays:o.s.st.onDays, swapMode:o.s.st.swapMode, swapDays:o.s.st.swapDays, period:o.s.st.period, firstLen:o.s.st.firstLen};
     location.hash = 'board';
     await withAnnounce('שינוי בסבב', () => act('set_settings', {settings:next}, () => { S.settings = next; }));
   });
   app.querySelectorAll('[data-prev]').forEach(btn => btn.onclick = () => {
     const o = s.opts[+btn.dataset.prev];
-    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">תצוגה מקדימה: סבב ${o.s.st.onDays} ימים, חילוף ב-${swapLabel(o.s.st.swapDays)}</h3>
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">תצוגה מקדימה: ${esc(sumLabel(o.s.st))}</h3>
       <div class="grid" style="max-height:60vh;overflow:auto">${o.s.R.days.map(x=>`<div class="day ${x.alerts.length?'bad':''} ${x.swap?'swap':''}"><div class="dh"><b>${dname(x.d)}</b></div><div class="chips">${x.staff.map(id=>chip(id,x)).join('')}</div></div>`).join('')}</div>
       <button id="px">סגירה</button></div>`);
     document.getElementById('px').onclick = () => dlg.close();
@@ -810,6 +1059,11 @@ function renderPeople(){
     <label style="flex:1">שם העובד<input id="pn" required maxlength="40"></label>
     <button class="pri">הוספה וקבלת קוד</button></form>
     <p class="muted">הקוד נוצר אוטומטית. אחרי ההוספה תוכל להעתיק הודעה עם הקישור, השם והקוד ולשלוח לעובד בוואטסאפ.</p></div>
+  <div class="card"><form id="addr" class="row" style="align-items:end">
+    <label style="flex:1">עובד<select id="rp">${S.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
+    <label style="flex:1">תפקיד או הסמכה<input id="rn" required maxlength="30" list="rlist" placeholder="למשל: קשר"><datalist id="rlist">${roles.map(r=>`<option value="${esc(r)}">`).join('')}</datalist></label>
+    <button class="pri">הוספת תפקיד</button></form>
+    <p class="muted">תפקיד חדש מופיע אוטומטית בטבלה ובהגדרות של התפקידים הנדרשים.</p></div>
   ${ONLINE?`<div class="card"><h3>התראות בטלגרם</h3>
     <p class="muted">${meP.tg?'הטלגרם שלך מחובר. בקשות חדשות יגיעו אליך עם כפתורי אישור ודחייה.':'חבר את הטלגרם שלך כדי לקבל כל בקשה חדשה ולאשר אותה ישר משם.'} כל אחראי מחובר מקבל את ההתראות. מי שמורידים לו את הרשאת האחראי מפסיק לקבל אותן מיד.</p>
     <div class="row"><button data-tgl="${meP.id}">${meP.tg?'חיבור מחדש':'חיבור הטלגרם שלי'}</button>${meP.tg?`<button data-tgoff="${meP.id}">ביטול ההתראות שלי</button>`:''}</div></div>`:''}
@@ -817,11 +1071,12 @@ function renderPeople(){
   <div class="row" style="margin-bottom:10px"><input id="psearch" placeholder="חיפוש לפי שם" value="${esc(pQuery)}" style="max-width:280px">
     <div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${pRoles.has(r)?'on':''}" data-pr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
     <span class="muted">${shownP.length} מתוך ${S.people.length}</span></div>
-  <div class="scroll"><table><thead><tr><th>שם</th><th>קוד</th><th></th>${roles.map(r=>`<th>${esc(r)}</th>`).join('')}<th>אחראי</th>${ONLINE?'<th>טלגרם</th>':''}<th></th></tr></thead><tbody>
+  <div class="scroll"><table><thead><tr><th>שם</th><th>קוד</th><th></th>${roles.map(r=>`<th>${esc(r)}</th>`).join('')}<th>אחראי</th><th>רואה הוגנות</th>${ONLINE?'<th>טלגרם</th>':''}<th></th></tr></thead><tbody>
   ${shownP.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.code||'')}</td>
     <td><div class="row"><button data-copy="${p.id}">העתקה</button><button data-reset="${p.id}" title="קוד חדש">קוד חדש</button></div></td>
     ${roles.map(r=>`<td><input type="checkbox" style="width:22px;min-height:22px" data-role="${esc(r)}" data-p="${p.id}" ${p.roles.includes(r)?'checked':''} aria-label="${esc(r)}"></td>`).join('')}
     <td>${p.name===S.main?'<b style="color:var(--yel)">ראשי</b>':`<input type="checkbox" style="width:22px;min-height:22px" data-adm="${p.id}" ${p.admin?'checked':''} aria-label="אחראי">`}</td>
+    <td>${(p.admin||p.name===S.main)?'<span class="muted">כן</span>':`<input type="checkbox" style="width:22px;min-height:22px" data-fair="${p.id}" ${p.fair?'checked':''} aria-label="רואה הוגנות">`}</td>
     ${ONLINE?`<td>${(p.admin||p.name===S.main)?(p.tg?`<div class="row">✓<button data-tgoff="${p.id}">ניתוק</button></div>`:`<button data-tgl="${p.id}">קישור חיבור</button>`):(p.tg?`<button data-tgoff="${p.id}">ניתוק</button>`:'')}</td>`:''}
     <td>${p.name===S.main||p.id===S.user?'':`<button data-del="${p.id}">הסרה</button>`}</td></tr>`).join('')}
   </tbody></table></div>`;
@@ -838,7 +1093,12 @@ function renderPeople(){
   app.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => { const id = b.dataset.reset, p = person(id);
     const res = await act('reset_code', {id}, () => { p.code = code6(); return {code:p.code}; });
     render(); inviteDialog({name:p.name, code:res.code}); });
-  const upd = async p => act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin}, () => {});
+  const upd = async p => act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin, fair:!!p.fair}, () => {});
+  app.querySelectorAll('[data-fair]').forEach(c => c.onchange = async () => { const p = person(c.dataset.fair); p.fair = c.checked; await upd(p); });
+  document.getElementById('addr').onsubmit = async e => { e.preventDefault();
+    const p = person(document.getElementById('rp').value), r = document.getElementById('rn').value.trim();
+    if (!p || !r || p.roles.includes(r)) return;
+    p.roles = [...p.roles, r]; sugCache = null; await upd(p); renderPeople(); };
   app.querySelectorAll('[data-role]').forEach(c => c.onchange = async () => { const p = person(c.dataset.p);
     p.roles = c.checked ? [...new Set([...p.roles, c.dataset.role])] : p.roles.filter(r=>r!==c.dataset.role); sugCache = null; await upd(p); });
   app.querySelectorAll('[data-adm]').forEach(c => c.onchange = async () => { const p = person(c.dataset.adm); p.admin = c.checked; await upd(p); header(); });
@@ -866,7 +1126,10 @@ function renderPeople(){
 }
 
 function renderSettings(){
-  const st = S.settings;
+  const st = S.settings, roles = allRoles();
+  const rq = name => st.roles.find(r=>r.name===name) || {name, count:0, max:0};
+  const cv = name => ((st.cover||[]).find(c=>c.role===name)?.covers||[]).join(', ');
+  const auto = st.swapMode==='auto' ? resolveSettings(st) : null;
   app.innerHTML = `<h2 style="font-size:32px;margin-bottom:14px">הגדרות שיבוץ</h2>
   <form id="sf" class="cols">
     <div class="card" style="border-color:${st.live?'var(--green)':'var(--yel)'}"><h3>מצב המערכת</h3>
@@ -877,40 +1140,59 @@ function renderSettings(){
       <label>תחילת התקופה<input type="date" id="s1" value="${st.start}" required></label>
       <label>מספר ימים<input type="number" id="s2" min="1" max="366" value="${st.days}"></label>
       <label>מינימום אנשים ביום<input type="number" id="s3" min="1" value="${st.min}"></label>
-      <label>אורך סבב (ימים רצופים בעבודה לפני שחרור)<input type="number" id="s4" min="1" value="${st.onDays}"></label>
     </div>
-    <div class="card"><h3>ימי חילוף</h3><p class="muted">רק בימים האלה אנשים נכנסים ויוצאים בסבב. כניסה ביום אחר מסומנת כחילוף חריג.</p>
-      <div class="row">${DOW.map((n,i)=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:22px;min-height:22px" data-sw="${i}" ${st.swapDays.includes(i)?'checked':''}>${n}</label>`).join('')}</div>
+    <div class="card"><h3>סבב וחילופים</h3>
+      <div class="row"><label style="flex:1">ימי עבודה ברצף<input type="number" id="s4" min="1" value="${st.onDays}"></label>
+      <label style="flex:1">ימי בית לפחות לפני חזרה<input type="number" id="s5" min="1" value="${st.minRest||st.onDays}"></label></div>
+      <label>גמישות באורך הסבב (± ימים)<input type="number" id="s6" min="0" max="3" value="${st.flex|0}"></label>
+      <p class="muted">גמישות 1 בסבב של 7 = כל אחד יוצא אחרי 6 עד 8 ימים. אף אחד לא נשאר מעבר לזה, גם אם חסר מחליף.</p>
+      <label>ימי חילוף<select id="smode"><option value="weekday">ימים קבועים בשבוע</option><option value="periodic">כל כמה ימים (מחזורי)</option><option value="auto">אוטומטי: המערכת בוחרת</option></select></label>
+      <div id="m-weekday" class="row">${DOW.map((n,i)=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:22px;min-height:22px" data-sw="${i}" ${(st.swapDays||[]).includes(i)?'checked':''}>${n}</label>`).join('')}</div>
+      <div id="m-periodic" class="row"><label style="flex:1">חילוף כל<input type="number" id="sper" min="1" value="${st.period||st.onDays}"></label><label style="flex:1">אורך הסבב הראשון<input type="number" id="sfirst" min="1" value="${st.firstLen||st.period||st.onDays}"></label></div>
+      <div id="m-auto"><p class="muted">המערכת בודקת ימים קבועים ומחזורים שונים (כולל סבב ראשון קצר או ארוך יותר) ובוחרת את מה שנותן הכי פחות חוסרים, הכי הוגן והכי מעט נסיעות.${auto?`<br><b style="color:var(--yel)">נבחר כרגע: ${esc(sumLabel(auto))}</b>`:''}</p></div>
     </div>
     <div class="card"><h3>תפקידים נדרשים בכל יום</h3>
-      <div id="rl" style="display:grid;gap:8px">${st.roles.map((r,i)=>`<div class="row"><input data-rn="${i}" value="${esc(r.name)}" style="flex:2"><input type="number" min="0" data-rc="${i}" value="${r.count}" style="flex:1"><button type="button" data-rd="${i}">הסרה</button></div>`).join('')}</div>
-      <button type="button" id="radd">+ תפקיד</button>
+      <p class="muted">מינימום ומקסימום לכל תפקיד (0 במקסימום = ללא הגבלה). תפקיד חדש שמוסיפים לעובד מופיע כאן אוטומטית.</p>
+      <div style="display:grid;gap:6px">${roles.map((r,i)=>{ const q = rq(r); return `<div class="row"><b style="flex:2">${esc(r)}</b><label style="flex:1">מינ׳<input type="number" min="0" data-rc="${i}" value="${q.count|0}"></label><label style="flex:1">מקס׳<input type="number" min="0" data-rm="${i}" value="${q.max|0}"></label></div>`; }).join('')}</div>
+    </div>
+    <div class="card"><h3>מי יכול למלא גם תפקיד אחר</h3>
+      <p class="muted">למשל: מפקד יכול למלא גם לוחם. כותבים את התפקידים מופרדים בפסיק. המנוע מאזן את העבודה בין כל מי שיכול למלא תפקיד.</p>
+      <div style="display:grid;gap:6px">${roles.map((r,i)=>`<label>${esc(r)} יכול למלא גם<input data-cv="${i}" value="${esc(cv(r))}" placeholder="ריק = רק את התפקיד שלו"></label>`).join('')}</div>
+    </div>
+    <div class="card"><h3>האמרים</h3>
+      <p class="muted">לכל האמר: מה חובה שיהיה בו. מפרידים בפסיק, וחלופות עם לוכסן. לדוגמה: <b>מפקד, נהג/נהג מבצעי, חובש</b>. שאר האנשים מתחלקים באקראי.</p>
+      <div id="hl" style="display:grid;gap:8px">${(st.hummers||[]).map((h,i)=>`<div class="row"><input data-hn="${i}" value="${esc(h.name)}" style="flex:1"><input data-hq="${i}" value="${esc((h.needs||[]).map(a=>a.join('/')).join(', '))}" style="flex:3"><button type="button" data-hd="${i}">הסרה</button></div>`).join('')}</div>
+      <button type="button" id="hadd">+ האמר</button>
     </div>
     <div class="card"><button class="pri">שמירה וחישוב מחדש</button>
       ${ONLINE?'':'<button type="button" class="bad" id="reset">איפוס לנתוני דוגמה</button><p class="sample">בהדגמה כל הנתונים הם נתוני דוגמה ונשמרים רק בדפדפן הזה.</p>'}</div>
   </form>`;
+  const modeSel = document.getElementById('smode'); modeSel.value = st.swapMode || 'weekday';
+  const showMode = () => ['weekday','periodic','auto'].forEach(m => document.getElementById('m-'+m).style.display = modeSel.value===m ? '' : 'none');
+  modeSel.onchange = showMode; showMode();
+  const splitList = v => v.split(',').map(x=>x.trim()).filter(Boolean);
   const read = () => {
     const next = JSON.parse(JSON.stringify(st));
+    next.live = document.getElementById('slive').checked;
     next.start = document.getElementById('s1').value || st.start;
     next.days = Math.min(366, Math.max(1, +document.getElementById('s2').value || st.days));
     next.min = Math.max(1, +document.getElementById('s3').value || st.min);
     next.onDays = Math.max(1, +document.getElementById('s4').value || st.onDays);
-    next.live = document.getElementById('slive').checked;
+    next.minRest = Math.max(1, +document.getElementById('s5').value || 1);
+    next.flex = Math.min(3, Math.max(0, +document.getElementById('s6').value || 0));
+    next.swapMode = modeSel.value;
     next.swapDays = [...app.querySelectorAll('[data-sw]')].filter(c=>c.checked).map(c=>+c.dataset.sw);
-    next.roles = st.roles.map((r,i) => ({name:app.querySelector(`[data-rn="${i}"]`).value.trim()||r.name, count:Math.max(0,+app.querySelector(`[data-rc="${i}"]`).value||0)}));
+    next.period = Math.max(1, +document.getElementById('sper').value || next.onDays);
+    next.firstLen = Math.max(1, +document.getElementById('sfirst').value || next.period);
+    next.roles = roles.map((r,i) => ({name:r, count:Math.max(0, +app.querySelector(`[data-rc="${i}"]`).value||0), max:Math.max(0, +app.querySelector(`[data-rm="${i}"]`).value||0)}));
+    next.cover = roles.map((r,i) => ({role:r, covers:splitList(app.querySelector(`[data-cv="${i}"]`).value)})).filter(c=>c.covers.length);
+    next.hummers = [...app.querySelectorAll('[data-hn]')].map(el => { const i = el.dataset.hn;
+      return {name:el.value.trim() || 'האמר', needs:splitList(app.querySelector(`[data-hq="${i}"]`).value).map(x=>x.split('/').map(y=>y.trim()).filter(Boolean))}; });
     return next;
   };
-  const renames = next => st.roles.map((r,i)=>[r.name, next.roles[i]?.name]).filter(([a,b])=>b && a!==b);
-  const persist = async next => {
-    const ren = renames(next);
-    await act('set_settings', {settings:next}, () => { S.settings = next; });
-    for (const [a,b] of ren) for (const p of S.people.filter(p=>p.roles.includes(a))) { p.roles = p.roles.map(x=>x===a?b:x); await act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin}, ()=>{}); }
-  };
-  document.getElementById('radd').onclick = async () => { const n = read(); n.roles.push({name:'תפקיד חדש', count:1}); await persist(n); renderSettings(); };
-  app.querySelectorAll('[data-rd]').forEach(b => b.onclick = async () => { const n = read(); const r = n.roles.splice(+b.dataset.rd,1)[0];
-    await persist(n);
-    for (const p of S.people.filter(p=>p.roles.includes(r.name))) { p.roles = p.roles.filter(x=>x!==r.name); await act('update_person', {id:p.id, roles:p.roles, admin:!!p.admin}, ()=>{}); }
-    renderSettings(); });
+  const persist = next => act('set_settings', {settings:next}, () => { S.settings = next; });
+  document.getElementById('hadd').onclick = async () => { const n = read(); n.hummers.push({name:'האמר '+(n.hummers.length+1), needs:[['מפקד'],['נהג','נהג מבצעי']]}); await persist(n); renderSettings(); };
+  app.querySelectorAll('[data-hd]').forEach(b => b.onclick = async () => { const n = read(); n.hummers.splice(+b.dataset.hd,1); await persist(n); renderSettings(); });
   document.getElementById('sf').onsubmit = async e => { e.preventDefault(); const n = read(); location.hash='board'; await withAnnounce('שינוי בהגדרות השיבוץ', () => persist(n)); };
   document.getElementById('reset')?.addEventListener('click', () => { const u = S.user; S = sample(); S.user = u; save(); sugCache = null; render(); });
 }
@@ -929,6 +1211,7 @@ async function boot(data){
     setInterval(async () => { if (document.hidden || dlg.open || !token) return; try { await refresh(); render(); } catch(e){} }, 60000);
   } else {
     S = (data && data.people) ? data : (load() || sample());
+    S.settings = normSettings(S.settings);
     window.claude?.hot?.snapshot?.(() => S);
     render();
   }

@@ -121,7 +121,7 @@ async function handle(b: any) {
         me: me.id, main: MAIN_ADMIN,
         settings: set?.data,
         people: (people ?? []).map((p: any) => ({
-          id: p.id, name: p.name, roles: p.roles ?? [], admin: p.admin,
+          id: p.id, name: p.name, roles: p.roles ?? [], admin: p.admin, fair: !!p.fair,
           code: admin ? p.code : undefined, tg: admin || p.id === me.id ? !!p.telegram_chat_id : undefined,
         })),
         // אילוצים מאושרים של כולם נחוצים לחישוב. ממתינים, נדחים והסברים: רק לאחראי או לבעל הבקשה
@@ -205,7 +205,7 @@ async function handle(b: any) {
       needAdmin(me);
       const roles = Array.isArray(b.roles) ? b.roles.map((r: unknown) => String(r).slice(0, 30)).slice(0, 20) : [];
       const { data: tp } = await db.from("people").select("name, telegram_chat_id").eq("id", b.id).maybeSingle();
-      const upd: any = { roles, admin: !!b.admin };
+      const upd: any = { roles, admin: !!b.admin, fair: !!b.fair };
       // מי שמפסיק להיות אחראי מנותק מהתראות הטלגרם
       if (!b.admin && tp && tp.name !== MAIN_ADMIN && tp.telegram_chat_id) {
         await tg("sendMessage", { chat_id: tp.telegram_chat_id, text: "הרשאת האחראי שלך הוסרה, ולכן ההתראות בטלגרם בוטלו." });
@@ -245,13 +245,23 @@ async function handle(b: any) {
     case "set_settings": {
       needAdmin(me);
       const s = b.settings;
-      if (!s || !isDate(s.start) || !(s.days > 0 && s.days <= 366) || !(s.min > 0) || !(s.onDays > 0) || !Array.isArray(s.swapDays) || !Array.isArray(s.roles)) fail("הגדרות לא תקינות");
-      const clean = {
-        start: s.start, days: Math.floor(s.days), min: Math.floor(s.min), onDays: Math.floor(s.onDays), live: !!s.live,
-        swapDays: s.swapDays.filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6),
-        roles: s.roles.slice(0, 20).map((r: any) => ({ name: String(r.name).slice(0, 30), count: Math.max(0, Math.floor(+r.count || 0)) })),
-      };
+      if (!s || typeof s !== "object" || !isDate(s.start) || !(s.days > 0 && s.days <= 366) || !(s.min > 0) || !(s.onDays > 0) || !Array.isArray(s.roles)) fail("הגדרות לא תקינות");
+      const clean = { ...s, days: Math.floor(s.days), min: Math.floor(s.min), onDays: Math.floor(s.onDays), live: !!s.live };
+      delete clean.autoPicked;
+      if (JSON.stringify(clean).length > 30000) fail("ההגדרות גדולות מדי");
       await db.from("settings").upsert({ id: 1, data: clean });
+      return { ok: true };
+    }
+
+    case "lock_range": {
+      needAdmin(me);
+      if (!isUuid(b.pid) || !isDate(b.from) || !isDate(b.to) || b.to < b.from) fail("נתונים לא תקינים");
+      const days: string[] = [];
+      for (let d = new Date(b.from + "T00:00:00Z"); days.length < 120; d.setUTCDate(d.getUTCDate() + 1)) {
+        const s2 = d.toISOString().slice(0, 10); if (s2 > b.to) break; days.push(s2);
+      }
+      if (b.mode === "in" || b.mode === "out") await db.from("locks").upsert(days.map((day) => ({ day, person_id: b.pid, mode: b.mode })));
+      else await db.from("locks").delete().eq("person_id", b.pid).gte("day", b.from).lte("day", b.to);
       return { ok: true };
     }
 
