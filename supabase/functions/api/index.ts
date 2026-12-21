@@ -38,6 +38,11 @@ async function tg(method: string, body: unknown) {
 }
 
 const adminOf = (p: any) => !!p && (p.admin || p.name === MAIN_ADMIN);
+// מצב LIVE: כבוי = טרום סבב (אילוצים מאושרים אוטומטית, בלי טלגרם). דולק = האחראי מאשר כל בקשה
+async function isLive() {
+  const { data } = await db.from("settings").select("data").eq("id", 1).maybeSingle();
+  return !!data?.data?.live;
+}
 
 async function who(token: unknown) {
   if (!isUuid(token)) fail("צריך להתחבר", true);
@@ -132,19 +137,24 @@ async function handle(b: any) {
       const pid = admin && isUuid(b.pid) ? b.pid : me.id;
       if (!isDate(b.from) || !isDate(b.to) || b.to < b.from) fail("תאריכים לא תקינים");
       const kind = b.kind === "dynamic" ? "dynamic" : "hard";
+      const live = await isLive();
       const { data: c, error } = await db.from("constraints").insert({
         person_id: pid, from_date: b.from, to_date: b.to, kind, note: String(b.note ?? "").slice(0, 200),
+        status: live ? "pending" : "approved",
       }).select().single();
       if (error) fail("שמירה נכשלה");
-      const { data: p } = await db.from("people").select("*").eq("id", pid).single();
-      await notifyAdmins(c, p, String(b.impact ?? "").slice(0, 300));
-      return { id: c.id };
+      if (live) {
+        const { data: p } = await db.from("people").select("*").eq("id", pid).single();
+        await notifyAdmins(c, p, String(b.impact ?? "").slice(0, 300));
+      }
+      return { id: c.id, status: c.status };
     }
 
     case "cancel": {
       // עובד: רק בקשה ממתינה של עצמו. אחראי: כל אילוץ, בכל סטטוס
       if (admin) await db.from("constraints").delete().eq("id", b.id);
-      else await db.from("constraints").delete().eq("id", b.id).eq("status", "pending").eq("person_id", me.id);
+      else if (await isLive()) await db.from("constraints").delete().eq("id", b.id).eq("status", "pending").eq("person_id", me.id);
+      else await db.from("constraints").delete().eq("id", b.id).eq("person_id", me.id);
       return { ok: true };
     }
 
@@ -152,10 +162,11 @@ async function handle(b: any) {
       if (!isDate(b.from) || !isDate(b.to) || b.to < b.from) fail("תאריכים לא תקינים");
       const { data: old } = await db.from("constraints").select("*").eq("id", b.id).maybeSingle();
       if (!old) fail("האילוץ לא נמצא");
-      if (!admin && (old.person_id !== me.id || old.status !== "pending")) fail("אפשר לשנות רק בקשה ממתינה שלך. לשינוי אילוץ שאושר פנה לאחראי.");
+      const live = await isLive();
+      if (!admin && (old.person_id !== me.id || (live && old.status !== "pending"))) fail("אפשר לשנות רק בקשה ממתינה שלך. לשינוי אילוץ שאושר פנה לאחראי.");
       const upd = { from_date: b.from, to_date: b.to, kind: b.kind === "dynamic" ? "dynamic" : "hard", note: String(b.note ?? "").slice(0, 200) };
       const { data: c } = await db.from("constraints").update(upd).eq("id", b.id).select().single();
-      if (!admin) {
+      if (!admin && live) {
         const { data: p } = await db.from("people").select("*").eq("id", c.person_id).single();
         await notifyAdmins(c, p, String(b.impact ?? "").slice(0, 300), true);
       }
@@ -236,7 +247,7 @@ async function handle(b: any) {
       const s = b.settings;
       if (!s || !isDate(s.start) || !(s.days > 0 && s.days <= 366) || !(s.min > 0) || !(s.onDays > 0) || !Array.isArray(s.swapDays) || !Array.isArray(s.roles)) fail("הגדרות לא תקינות");
       const clean = {
-        start: s.start, days: Math.floor(s.days), min: Math.floor(s.min), onDays: Math.floor(s.onDays),
+        start: s.start, days: Math.floor(s.days), min: Math.floor(s.min), onDays: Math.floor(s.onDays), live: !!s.live,
         swapDays: s.swapDays.filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6),
         roles: s.roles.slice(0, 20).map((r: any) => ({ name: String(r.name).slice(0, 30), count: Math.max(0, Math.floor(+r.count || 0)) })),
       };

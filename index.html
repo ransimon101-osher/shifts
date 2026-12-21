@@ -6,18 +6,18 @@
 <title>סידור משמרות</title>
 <meta name="claude:search" content="מערכת לסידור משמרות יומיות בעברית. עובדים מגישים אילוצים, אחראי השיבוץ מאשר, והמערכת מחשבת מחדש את האיוש עם חילופים ראש בראש בימי חילוף קבועים. יש תצוגת רשת, יום, שבוע וחודש, פילטר לפי אדם, מאזן הוגנות, הצעות ייעול לאחראי וקודי כניסה אישיים. דומה ללוח תורנויות או שבצק.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b1433;--panel:#131e4a;--panel2:#1a2760;--line:#2a3a7a;--ink:#eef1ff;--dim:#a9b3dc;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+:root{color-scheme:dark;--bg:#050b07;--panel:#0b2014;--panel2:#123020;--line:#1f4a31;--ink:#f4f8f5;--dim:#a6bfae;--blue:#00843d;--teal:#5fd18f;--yel:#d4af37;--red:#e5483a;--green:#00843d}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","Rubik",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Red Hat Display","Rubik",sans-serif;line-height:1.05;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Rubik",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Rubik",sans-serif;font-weight:800;line-height:1.05;margin:0}
 button,input,select,textarea{font:inherit;font-size:16px}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel2);color:var(--ink);font-weight:600}
-button.pri{background:var(--yel);color:#0b1433}button.bad{background:var(--red);color:#fff}button.ok{background:var(--teal);color:#0b1433}
-button.on{background:var(--yel);color:#0b1433}
+button.pri{background:var(--green);color:#fff}button.pri:hover{background:#009a48}button.bad{background:var(--red);color:#fff}button.ok{background:#fff;color:#06331b}
+button.on{background:var(--yel);color:#0a0a0a}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-input,select,textarea{background:#0e1840;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+input,select,textarea{background:#07170e;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
 textarea{padding:10px;min-height:120px}
 label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 a{color:var(--teal)}
@@ -31,21 +31,25 @@ a{color:var(--teal)}
 <body>
 
 <style>
-header{border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b1433,#101c52)}
+header{border-bottom:3px solid var(--yel);background:linear-gradient(100deg,#000 0%,#03140a 45%,#00532a 100%);position:relative;overflow:hidden}
+header .panther{position:absolute;inset-inline-end:-10px;bottom:-6px;width:min(46vw,420px);color:#000;opacity:.85;pointer-events:none;filter:drop-shadow(0 0 1px rgba(212,175,55,.35))}
+header .wrap{position:relative;z-index:1}
+.logo{display:flex;align-items:center;gap:10px}.logo svg{width:64px;color:var(--yel)}
 header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-block:14px}
 header h1{font-size:clamp(26px,4vw,40px);font-weight:800}
 header h1 span{color:var(--yel)}
 #who{margin-inline-start:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 nav{display:flex;gap:6px;flex-wrap:wrap;padding-block:0 12px}
-nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;color:var(--ink);text-decoration:none;background:var(--panel)}
-nav a.on{background:var(--yel);color:#0b1433;font-weight:700}
+nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;color:var(--ink);text-decoration:none;background:rgba(0,0,0,.55);border:1px solid var(--line)}
+nav a.on{background:var(--green);color:#fff;font-weight:700;box-shadow:inset 0 -3px 0 var(--yel)}
 .badge{background:var(--red);color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
-.demo{background:var(--yel);color:#0b1433;font-size:13px;text-align:center;padding:4px 8px}
+.demo{background:var(--yel);color:#0a0a0a;font-size:13px;text-align:center;padding:4px 8px}
 </style>
 <div class="demo" id="demo" hidden>מצב הדגמה: נתוני דוגמה שנשמרים רק בדפדפן הזה. אחרי ההתקנה לפי המדריך, כולם רואים את אותו לוח.</div>
 <header>
+  <svg class="panther" viewBox="0 0 200 80" aria-hidden="true"><path fill="currentColor" d="M8 44 L13 37 L16 28 L21 33 L27 30 L33 33 C44 30 60 27 80 29 C104 31 128 29 146 33 C160 36 170 43 176 49 C182 43 188 33 186 21 C185 15 190 13 193 19 C197 33 191 50 179 58 L177 76 L168 76 L170 60 C160 58 150 56 142 54 L137 76 L128 76 L130 54 C112 54 92 54 78 52 L71 76 L62 76 L64 52 C56 52 48 50 44 50 L40 76 L31 76 L34 52 C27 52 21 51 17 49 L10 48 Z"/><circle cx="21" cy="39" r="1.8" fill="#d4af37"/></svg>
   <div class="wrap">
-    <h1>סידור <span>משמרות</span></h1>
+    <h1 class="logo"><svg  viewBox="0 0 200 80" aria-hidden="true"><path fill="currentColor" d="M8 44 L13 37 L16 28 L21 33 L27 30 L33 33 C44 30 60 27 80 29 C104 31 128 29 146 33 C160 36 170 43 176 49 C182 43 188 33 186 21 C185 15 190 13 193 19 C197 33 191 50 179 58 L177 76 L168 76 L170 60 C160 58 150 56 142 54 L137 76 L128 76 L130 54 C112 54 92 54 78 52 L71 76 L62 76 L64 52 C56 52 48 50 44 50 L40 76 L31 76 L34 52 C27 52 21 51 17 49 L10 48 Z"/><circle cx="21" cy="39" r="1.8" fill="#d4af37"/></svg><span style="color:#fff">סידור</span> <span>משמרות</span></h1>
     <div id="who"></div>
   </div>
   <div class="wrap"><nav id="nav"></nav></div>
@@ -63,7 +67,7 @@ main{padding-block:20px 60px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
 .day{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;align-content:start}
 .day.bad{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
-.day.swap{background:linear-gradient(180deg,#1b2a6e,var(--panel) 60px)}
+.day.swap{background:linear-gradient(180deg,#0f3d22,var(--panel) 60px)}
 .day.click{cursor:pointer}
 .dh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .dh b{font-family:"Red Hat Display","Rubik";font-size:20px}
@@ -71,15 +75,20 @@ main{padding-block:20px 60px}
 .cnt.ok{background:rgba(79,193,198,.25)}.cnt.no{background:var(--red)}
 .tag{font-size:12px;color:var(--yel)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
-.chip{font-size:14px;padding:3px 8px;border-radius:8px;background:#22337a;display:inline-flex;gap:4px;align-items:center}
-.chip.in{background:var(--teal);color:#0b1433;font-weight:600}
+.chip{font-size:14px;padding:3px 8px;border-radius:8px;background:#17402a;display:inline-flex;gap:4px;align-items:center}
+.chip.in{background:#fff;color:#06331b;font-weight:700}
 .chip.lock{outline:2px dashed var(--yel);outline-offset:-2px}
-.chip.hl{background:var(--yel);color:#0b1433;font-weight:700}
+.chip.hl{background:var(--yel);color:#0a0a0a;font-weight:700}
 .chip.home{background:transparent;border:1px solid var(--line);color:var(--dim)}
 .dim .chip:not(.hl){opacity:.35}
 .chip i{font-style:normal;font-size:11px;opacity:.8}
 .out{font-size:13px;color:var(--dim)}
 .pend{font-size:13px;color:var(--yel)}
+.fbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+.fbox summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700}
+.fgrid{display:grid;gap:12px;padding:6px 0 14px}
+.tagb{min-height:36px;padding:0 12px;border-radius:99px;background:#07170e;border:1px solid var(--line);font-weight:500;font-size:14px}
+.tagb.on{background:var(--yel);color:#0a0a0a;border-color:var(--yel);font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--dim);margin:10px 0 16px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:8px;min-width:940px}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -97,7 +106,7 @@ main{padding-block:20px 60px}
 .dayv h2{font-size:clamp(30px,5vw,48px)}
 .plist{display:grid;gap:6px}
 .prow{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel2)}
-.prow.hl{background:var(--yel);color:#0b1433}
+.prow.hl{background:var(--yel);color:#0a0a0a}
 </style>
 <main class="wrap" id="app"></main>
 
@@ -107,12 +116,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
-.req{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:#0f1a45}
+.req{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:#081a10}
 .st{font-size:13px;border-radius:99px;padding:1px 9px;background:var(--panel2)}
-.st.pending{background:var(--yel);color:#0b1433}.st.approved{background:var(--teal);color:#0b1433}.st.rejected{background:var(--red)}
+.st.pending{background:var(--yel);color:#0a0a0a}.st.approved{background:var(--teal);color:#0a0a0a}.st.rejected{background:var(--red)}
 .fair{display:grid;gap:8px}
 .fr{display:grid;grid-template-columns:7em minmax(0,1fr) 8em;gap:10px;align-items:center}
-.fb{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#0e1840}
+.fb{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#07170e}
 .fb span{display:block;height:100%}
 .big{font-family:"Red Hat Display","Rubik";font-size:44px;font-weight:800;line-height:1}
 .kpis{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:18px}
@@ -123,7 +132,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px so
 .sug{border-inline-start:4px solid var(--teal)}
 .sug.warn{border-color:var(--yel)}.sug.crit{border-color:var(--red)}
 .cmp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:14px}
-.cmp div{background:#0e1840;border-radius:8px;padding:6px 8px}
+.cmp div{background:#07170e;border-radius:8px;padding:6px 8px}
 .cmp b{display:block;font-size:18px}
 .better{color:var(--teal)}.worse{color:#ff9a87}
 </style>
@@ -365,7 +374,32 @@ function suggestions(){
 }
 
 // ===== תצוגה =====
-let view = 'board', filter = '', mode = 'grid', cur = null, sugShown = false;
+let view = 'board', mode = 'grid', cur = null, sugShown = false, fOpen = false;
+const F = {people:new Set(), roles:new Set(), from:'', to:''};
+const fActive = () => F.people.size > 0 || F.roles.size > 0;
+const match = id => F.people.has(id) || (F.roles.size > 0 && (person(id)?.roles||[]).some(r=>F.roles.has(r)));
+const inRange = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
+const allRoles = () => [...new Set([...S.settings.roles.map(r=>r.name), ...S.people.flatMap(p=>p.roles)])];
+function filterPanel(){
+  const n = F.people.size + F.roles.size + (F.from||F.to?1:0);
+  return `<details class="fbox" ${fOpen?'open':''} id="fbox"><summary>סינון${n?` <span class="badge" style="background:var(--yel);color:#0a0a0a">${n}</span>`:''}</summary>
+    <div class="fgrid">
+      <div><div class="muted">הסמכות</div><div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${F.roles.has(r)?'on':''}" data-fr="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
+      <div><div class="muted">אנשים</div><div class="chips">${S.people.map(p=>`<button type="button" class="tagb ${F.people.has(p.id)?'on':''}" data-fp="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
+      <div class="row" style="align-items:end"><label style="flex:1">מתאריך<input type="date" id="ffrom" value="${F.from}"></label><label style="flex:1">עד תאריך<input type="date" id="fto" value="${F.to}"></label>
+      <button type="button" id="fclear">ניקוי</button>${S.user?`<button type="button" id="fme">רק אני</button>`:''}</div>
+    </div></details>`;
+}
+function bindFilter(redraw){
+  const box = document.getElementById('fbox'); if (!box) return;
+  box.ontoggle = () => { fOpen = box.open; };
+  box.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const r = b.dataset.fr; F.roles.has(r)?F.roles.delete(r):F.roles.add(r); redraw(); });
+  box.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { const id = b.dataset.fp; F.people.has(id)?F.people.delete(id):F.people.add(id); redraw(); });
+  document.getElementById('ffrom').onchange = e => { F.from = e.target.value; redraw(); };
+  document.getElementById('fto').onchange = e => { F.to = e.target.value; redraw(); };
+  document.getElementById('fclear').onclick = () => { F.people.clear(); F.roles.clear(); F.from = F.to = ''; redraw(); };
+  document.getElementById('fme')?.addEventListener('click', () => { F.people.clear(); F.roles.clear(); F.people.add(S.user); redraw(); });
+}
 const app = document.getElementById('app');
 const dlg = document.getElementById('dlg');
 const openDlg = html => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
@@ -381,7 +415,7 @@ function header(){
   const tabs = !u ? [] : [
     ['board','לוח שיבוץ'],['fair','הוגנות'],
     ['requests', isAdmin() ? `בקשות${pend?` <span class="badge">${pend}</span>`:''}` : 'האילוצים שלי'],
-    ...(isAdmin() ? [['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:#0b1433">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
+    ...(isAdmin() ? [['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:#0a0a0a">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
   ];
   document.getElementById('nav').innerHTML = tabs.map(([k,t]) => `<a href="#${k}" class="${view===k?'on':''}">${t}</a>`).join('');
 }
@@ -443,7 +477,7 @@ function dayCard(x, pend){
 }
 function chip(id, x){
   const p = person(id); if (!p) return '';
-  return `<span class="chip ${x.entered.includes(id)?'in':''} ${S.locks[x.d+'|'+id]?'lock':''} ${id===filter?'hl':''}">${esc(p.name)}${p.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}${(x.subs||[]).includes(id)?'<i>מחליף</i>':''}</span>`;
+  return `<span class="chip ${x.entered.includes(id)?'in':''} ${S.locks[x.d+'|'+id]?'lock':''} ${match(id)?'hl':''}">${esc(p.name)}${p.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}${(x.subs||[]).includes(id)?'<i>מחליף</i>':''}</span>`;
 }
 
 function renderBoard(){
@@ -453,16 +487,17 @@ function renderBoard(){
   if (!cur) cur = (today() >= st.start && today() <= end) ? today() : st.start;
   const allAlerts = R.days.flatMap(x => x.alerts.map(a => ({d:x.d, a})));
   const pend = S.constraints.filter(c=>c.status==='pending');
-  const fp = filter ? person(filter) : null;
-  const myDays = fp ? R.days.filter(x=>x.staff.includes(filter)).length : 0;
+  const shown = R.days.filter(x=>inRange(x.d));
+  const matched = fActive() ? S.people.filter(p=>match(p.id)) : [];
+  const summary = matched.length ? matched.slice(0,12).map(p=>`<b>${esc(p.name)}</b> ${shown.filter(x=>x.staff.includes(p.id)).length} ימים`).join(' · ') + (matched.length>12?` · ועוד ${matched.length-12}`:'') : '';
   const weekFrom = add(cur, -pd(cur).getDay());
   const weekText = Array.from({length:7},(_,i)=>map.get(add(weekFrom,i))).filter(Boolean)
     .map(x=>`${dname(x.d)}: ${x.staff.map(id=>person(id)?.name).join(', ')}`).join('\n');
   let body = '', navLabel = '';
-  if (mode === 'grid') body = `<div class="grid ${filter?'dim':''}">${R.days.map(x=>dayCard(x,pend)).join('')}</div>`;
+  if (mode === 'grid') body = shown.length ? `<div class="grid ${fActive()?'dim':''}">${shown.map(x=>dayCard(x,pend)).join('')}</div>` : '<p class="muted">אין ימים בטווח התאריכים שבחרת.</p>';
   if (mode === 'week') {
     navLabel = `${short(weekFrom)} – ${short(add(weekFrom,6))}`;
-    body = `<div class="scroll"><div class="week ${filter?'dim':''}">${Array.from({length:7},(_,i)=>{ const d = add(weekFrom,i), x = map.get(d);
+    body = `<div class="scroll"><div class="week ${fActive()?'dim':''}">${Array.from({length:7},(_,i)=>{ const d = add(weekFrom,i), x = map.get(d);
       return x ? dayCard(x,pend) : `<div class="day" style="opacity:.4"><div class="dh"><b>${dname(d)}</b></div><span class="out">מחוץ לתקופה</span></div>`; }).join('')}</div></div>`;
   }
   if (mode === 'month') {
@@ -475,7 +510,7 @@ function renderBoard(){
       const ok = x.staff.length >= st.min && !x.alerts.length;
       return `<div class="mc ${x.alerts.length?'bad':''} ${x.swap?'swap':''} ${d===today()?'today':''}" data-go="${d}" tabindex="0" role="button">
         <div class="n"><span>${pd(d).getDate()}</span><span class="cnt ${ok?'ok':'no'}">${x.staff.length}</span></div>
-        <div class="names">${x.staff.map(id=>id===filter?`<b>${esc(person(id)?.name)}</b>`:esc(person(id)?.name)).join(' · ')}</div></div>`; }).join('')}</div>`;
+        <div class="names">${x.staff.map(id=>match(id)?`<b>${esc(person(id)?.name)}</b>`:esc(person(id)?.name)).join(' · ')}</div></div>`; }).join('')}</div>`;
   }
   if (mode === 'day') {
     navLabel = dname(cur);
@@ -492,9 +527,9 @@ function renderBoard(){
           ${isAdmin()?'<button class="pri" id="edit">עריכה ידנית של היום</button>':''}
         </div>
         <div class="card"><h3>בעבודה</h3><div class="plist">${x.staff.map(id=>{ const p = person(id); const leaving = tomorrow && !tomorrow.staff.includes(id);
-          return `<div class="prow ${id===filter?'hl':''}"><span><b>${esc(p.name)}</b> ${p.roles.length?`<span class="muted">${esc(p.roles.join(', '))}</span>`:''}</span><span class="muted">${x.entered.includes(id)?'נכנס היום':''}${leaving?' יוצא מחר':''}${S.locks[cur+'|'+id]?' · קבוע ידנית':''}</span></div>`; }).join('')}</div></div>
+          return `<div class="prow ${match(id)?'hl':''}"><span><b>${esc(p.name)}</b> ${p.roles.length?`<span class="muted">${esc(p.roles.join(', '))}</span>`:''}</span><span class="muted">${x.entered.includes(id)?'נכנס היום':''}${leaving?' יוצא מחר':''}${S.locks[cur+'|'+id]?' · קבוע ידנית':''}</span></div>`; }).join('')}</div></div>
         <div class="card"><h3>בבית</h3><div class="chips">${home.map(p=>{ const c = appr.find(a=>a.pid===p.id);
-          return `<span class="chip home ${p.id===filter?'hl':''}">${esc(p.name)}${c?' <i>אילוץ</i>':''}</span>`; }).join('')}</div>
+          return `<span class="chip home ${match(p.id)?'hl':''}">${esc(p.name)}${c?' <i>אילוץ</i>':''}</span>`; }).join('')}</div>
           ${x.left.length?`<p class="out">יצאו היום: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</p>`:''}</div>
       </div>`;
     }
@@ -505,11 +540,12 @@ function renderBoard(){
     ${mode!=='grid'?`<div class="seg"><button id="prev" aria-label="קודם">→</button><button id="tday">היום</button><button id="next" aria-label="הבא">←</button><b style="align-self:center;padding-inline:8px">${navLabel}</b></div>`:''}
   </div>
   <div class="bar">
-    <label>פילטר לפי אדם<select id="flt"><option value="">כולם</option>${S.people.map(p=>`<option value="${p.id}" ${p.id===filter?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
     <button class="pri" id="newc">+ הגשת אילוץ</button>
     ${isAdmin()?`<a href="${waLink('סידור השבוע:\n'+weekText)}" target="_blank" rel="noopener"><button type="button" class="ok" tabindex="-1">שליחת השבוע לקבוצת וואטסאפ</button></a>`:''}
   </div>
-  ${fp?`<p><b>${esc(fp.name)}</b> משובץ ב-${myDays} מתוך ${R.days.length} ימים.</p>`:''}
+  ${S.settings.live?'':`<div class="alert warn" style="margin-bottom:12px"><b>טרום סבב:</b> אילוצים נכנסים ומאושרים אוטומטית, בלי התראות. ${isAdmin()?'<button id="golive" class="pri" style="margin-inline-start:8px">מעבר ל-LIVE</button>':'אפשר להגיש, לשנות ולבטל אילוצים בחופשיות.'}</div>`}
+  ${filterPanel()}
+  ${summary?`<p style="margin-top:10px">${summary}</p>`:''}
   ${isAdmin() && (allAlerts.length || pend.length) ? `<div class="alerts">
     ${pend.length?`<div class="alert warn">${pend.length} בקשות אילוץ ממתינות לאישור. <a href="#requests">לבקשות</a></div>`:''}
     ${allAlerts.slice(0,6).map(x=>`<div class="alert">${dname(x.d)}: ${esc(x.a)}</div>`).join('')}
@@ -524,7 +560,8 @@ function renderBoard(){
   document.getElementById('next')?.addEventListener('click', () => move(1));
   document.getElementById('tday')?.addEventListener('click', () => { cur = today(); renderBoard(); });
   document.getElementById('edit')?.addEventListener('click', () => dayEditor(cur));
-  document.getElementById('flt').onchange = e => { filter = e.target.value; renderBoard(); };
+  bindFilter(renderBoard);
+  document.getElementById('golive')?.addEventListener('click', () => goLive());
   document.getElementById('newc').onclick = () => constraintForm();
   const goDay = d => { cur = d; mode = 'day'; renderBoard(); window.scrollTo({top:0}); };
   app.querySelectorAll('.day.click, [data-go]').forEach(el => {
@@ -617,6 +654,14 @@ async function withAnnounce(label, fn){
   document.getElementById('ax').onclick = () => dlg.close();
 }
 
+function goLive(){
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">מעבר למצב LIVE</h3>
+    <p>מעכשיו כל אילוץ חדש יחכה לאישור שלך ויישלח אליך בטלגרם. עובדים לא יוכלו לשנות אילוצים שכבר אושרו.</p>
+    <div class="row"><button class="pri" id="ly">מעבר ל-LIVE</button><button id="ln">ביטול</button></div></div>`);
+  document.getElementById('ln').onclick = () => dlg.close();
+  document.getElementById('ly').onclick = async () => { dlg.close(); const n = {...S.settings, live:true}; await act('set_settings', {settings:n}, () => { S.settings = n; }); render(); };
+}
+
 function constraintForm(ex){
   const t = today(), st = S.settings;
   openDlg(`<form id="cf" style="display:grid;gap:12px">
@@ -626,7 +671,7 @@ function constraintForm(ex){
     <label style="flex:1">עד תאריך<input type="date" id="cto" value="${ex?ex.to:''}"></label></div>
     <label>סוג<select id="ck"><option value="hard">קשיח, ידוע מראש (נכנס לתכנון הסבב)</option><option value="dynamic">דינמי, קרה עכשיו (מחליף ראש בראש, שאר הלוח לא זז)</option></select></label>
     <label>הסבר קצר<input id="cn" maxlength="120" value="${esc(ex?.note||'')}"></label>
-    <div class="row"><button class="pri">${ex?'שמירה':'שליחה לאישור'}</button><button type="button" id="cx">ביטול</button></div>
+    <div class="row"><button class="pri">${ex?'שמירה':(S.settings.live?'שליחה לאישור':'שמירה')}</button><button type="button" id="cx">ביטול</button></div>
   </form>`);
   if (ex) document.getElementById('ck').value = ex.kind || 'hard';
   document.getElementById('cx').onclick = () => dlg.close();
@@ -638,26 +683,27 @@ function constraintForm(ex){
       const upd = {from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim()};
       const imp = impactText(impact({...ex, ...upd}));
       dlg.close();
-      const run = () => act('edit', {id:ex.id, ...upd, impact:imp}, () => { Object.assign(S.constraints.find(c=>c.id===ex.id), upd, isAdmin()?{}:{status:'pending'}); });
+      const run = () => act('edit', {id:ex.id, ...upd, impact:imp}, () => { Object.assign(S.constraints.find(c=>c.id===ex.id), upd, (isAdmin()||!S.settings.live)?{}:{status:'pending'}); });
       if (isAdmin()) await withAnnounce('שינוי אילוץ של '+person(ex.pid)?.name, run); else { await run(); render(); }
       return;
     }
     const pid = isAdmin() ? document.getElementById('cp').value : S.user;
-    const c = {id:uid(), pid, from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim(), status:'pending', created:today()};
+    const c = {id:uid(), pid, from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim(), status:S.settings.live?'pending':'approved', created:today()};
     const imp = impactText(impact(c));
     await act('submit', {pid, from, to, kind:c.kind, note:c.note, impact:imp}, () => { S.constraints.push(c); });
-    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">הבקשה נשלחה</h3>
-      <p class="muted">${ONLINE?'אחראי השיבוץ קיבל הודעה בטלגרם.':'אחראי השיבוץ יראה אותה בלשונית הבקשות.'} אחרי האישור הלוח יתעדכן לכולם.</p>
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">${S.settings.live?'הבקשה נשלחה':'האילוץ נשמר'}</h3>
+      <p class="muted">${S.settings.live?(ONLINE?'אחראי השיבוץ קיבל הודעה בטלגרם.':'אחראי השיבוץ יראה אותה בלשונית הבקשות.')+' אחרי האישור הלוח יתעדכן לכולם.':'אנחנו בטרום סבב, אז האילוץ אושר אוטומטית והלוח כבר חושב מחדש.'}</p>
       <button class="pri" id="cx">סגירה</button></div>`);
     document.getElementById('cx').onclick = () => { dlg.close(); render(); };
   };
 }
 
 function renderRequests(){
-  const list = (isAdmin() ? S.constraints : S.constraints.filter(c=>c.pid===S.user)).slice().sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1) || a.from.localeCompare(b.from));
+  const list = (isAdmin() ? S.constraints : S.constraints.filter(c=>c.pid===S.user)).filter(c => (!fActive() || match(c.pid)) && (!F.to || c.from <= F.to) && (!F.from || c.to >= F.from)).slice().sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1) || a.from.localeCompare(b.from));
   const lbl = {pending:'ממתין',approved:'אושר',rejected:'נדחה'};
   app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">${isAdmin()?'בקשות אילוץ':'האילוצים שלי'}</h2><button class="pri" id="newc">+ הגשת אילוץ</button></div>
-  <div class="cols">${list.length ? list.map(c => {
+  ${isAdmin()?filterPanel():''}
+  <div class="cols" style="margin-top:12px">${list.length ? list.map(c => {
     const p = person(c.pid); const im = isAdmin() && c.status==='pending' ? impact(c) : null;
     const msg = im ? `עדכון סידור: ${p?.name} לא זמין ${short(c.from)}–${short(c.to)}. ${im.ins.length?'נכנסים במקומו: '+im.ins.map(id=>person(id)?.name).join(', '):''}` : '';
     return `<div class="req">
@@ -668,10 +714,11 @@ function renderRequests(){
       <div class="row"><button class="ok" data-a="${c.id}">אישור</button><button class="bad" data-r="${c.id}">דחייה</button>
       <a href="${waLink(msg)}" target="_blank" rel="noopener" class="muted">נוסח הודעה לוואטסאפ</a></div>`:''}
       ${isAdmin()?`<div class="row"><button data-e="${c.id}">עריכה</button>${c.status!=='pending'?`<button data-u="${c.id}">החזרה להמתנה</button>`:''}<button data-x="${c.id}">מחיקה</button></div>`:''}
-      ${!isAdmin() && c.status==='pending'?`<div class="row"><button data-e="${c.id}">עריכה</button><button data-x="${c.id}">ביטול הבקשה</button></div>`:''}
-      ${!isAdmin() && c.status==='approved'?`<div class="muted">לשינוי או ביטול של אילוץ שאושר יש לפנות לאחראי השיבוץ.</div>`:''}
+      ${!isAdmin() && (c.status==='pending' || !S.settings.live)?`<div class="row"><button data-e="${c.id}">עריכה</button><button data-x="${c.id}">ביטול</button></div>`:''}
+      ${!isAdmin() && c.status==='approved' && S.settings.live?`<div class="muted">לשינוי או ביטול של אילוץ שאושר יש לפנות לאחראי השיבוץ.</div>`:''}
     </div>`; }).join('') : '<p class="muted">אין בקשות.</p>'}</div>`;
   document.getElementById('newc').onclick = () => constraintForm();
+  bindFilter(renderRequests);
   const lblA = {approved:'אושר אילוץ', rejected:'נדחה אילוץ', pending:'אילוץ הוחזר להמתנה'};
   const setSt = async (id, s) => { const c0 = S.constraints.find(x=>x.id===id);
     await withAnnounce(`${lblA[s]} של ${person(c0?.pid)?.name}`, () => act('decide', {id, status:s}, () => { if (c0) c0.status = s; })); };
@@ -699,7 +746,7 @@ function renderFair(){
   <div><div class="big">${(n-target).toFixed(1)}</div><div class="muted">ימי בית בממוצע</div></div>
   <div><div class="big">${n}</div><div class="muted">ימים בתקופה</div></div>
   <div><div class="big">${P.length}</div><div class="muted">אנשים</div></div></div>
-  <div class="legend"><span><span class="chip" style="background:var(--blue)">עבודה</span></span><span><span class="chip" style="background:var(--teal);color:#0b1433">בית</span></span><span><span class="chip" style="background:var(--yel);color:#0b1433">אילוץ</span></span></div>
+  <div class="legend"><span><span class="chip" style="background:var(--blue)">עבודה</span></span><span><span class="chip" style="background:var(--teal);color:#0a0a0a">בית</span></span><span><span class="chip" style="background:var(--yel);color:#0a0a0a">אילוץ</span></span></div>
   <div class="fair">${rows.map(r => `<div class="fr">
     <b>${esc(r.p.name)}</b>
     <div class="fb" title="עבודה ${r.w}, בית ${r.h}, אילוץ ${r.o}"><span style="width:${r.w/n*100}%;background:var(--blue)"></span><span style="width:${r.h/n*100}%;background:var(--teal)"></span><span style="width:${r.o/n*100}%;background:var(--yel)"></span></div>
@@ -749,8 +796,11 @@ function inviteDialog(p){
   document.getElementById('ix').onclick = () => dlg.close();
 }
 
+let pQuery = '';
+const pRoles = new Set();
 function renderPeople(){
-  const roles = S.settings.roles.map(r=>r.name);
+  const roles = allRoles();
+  const shownP = S.people.filter(p => (!pQuery || p.name.includes(pQuery)) && (!pRoles.size || p.roles.some(r=>pRoles.has(r))));
   const meP = me();
   app.innerHTML = `<h2 style="font-size:32px;margin-bottom:14px">אנשים והרשאות</h2>
   <div class="cols" style="margin-bottom:16px">
@@ -762,14 +812,20 @@ function renderPeople(){
     <p class="muted">${meP.tg?'הטלגרם שלך מחובר. בקשות חדשות יגיעו אליך עם כפתורי אישור ודחייה.':'חבר את הטלגרם שלך כדי לקבל כל בקשה חדשה ולאשר אותה ישר משם.'} כל אחראי מחובר מקבל את ההתראות. מי שמורידים לו את הרשאת האחראי מפסיק לקבל אותן מיד.</p>
     <div class="row"><button data-tgl="${meP.id}">${meP.tg?'חיבור מחדש':'חיבור הטלגרם שלי'}</button>${meP.tg?`<button data-tgoff="${meP.id}">ביטול ההתראות שלי</button>`:''}</div></div>`:''}
   </div>
+  <div class="row" style="margin-bottom:10px"><input id="psearch" placeholder="חיפוש לפי שם" value="${esc(pQuery)}" style="max-width:280px">
+    <div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${pRoles.has(r)?'on':''}" data-pr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+    <span class="muted">${shownP.length} מתוך ${S.people.length}</span></div>
   <div class="scroll"><table><thead><tr><th>שם</th><th>קוד</th><th></th>${roles.map(r=>`<th>${esc(r)}</th>`).join('')}<th>אחראי</th>${ONLINE?'<th>טלגרם</th>':''}<th></th></tr></thead><tbody>
-  ${S.people.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.code||'')}</td>
+  ${shownP.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.code||'')}</td>
     <td><div class="row"><button data-copy="${p.id}">העתקה</button><button data-reset="${p.id}" title="קוד חדש">קוד חדש</button></div></td>
     ${roles.map(r=>`<td><input type="checkbox" style="width:22px;min-height:22px" data-role="${esc(r)}" data-p="${p.id}" ${p.roles.includes(r)?'checked':''} aria-label="${esc(r)}"></td>`).join('')}
     <td>${p.name===S.main?'<b style="color:var(--yel)">ראשי</b>':`<input type="checkbox" style="width:22px;min-height:22px" data-adm="${p.id}" ${p.admin?'checked':''} aria-label="אחראי">`}</td>
     ${ONLINE?`<td>${(p.admin||p.name===S.main)?(p.tg?`<div class="row">✓<button data-tgoff="${p.id}">ניתוק</button></div>`:`<button data-tgl="${p.id}">קישור חיבור</button>`):(p.tg?`<button data-tgoff="${p.id}">ניתוק</button>`:'')}</td>`:''}
     <td>${p.name===S.main||p.id===S.user?'':`<button data-del="${p.id}">הסרה</button>`}</td></tr>`).join('')}
   </tbody></table></div>`;
+  const ps = document.getElementById('psearch');
+  ps.oninput = () => { pQuery = ps.value.trim(); renderPeople(); const n = document.getElementById('psearch'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+  app.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { const r = b.dataset.pr; pRoles.has(r)?pRoles.delete(r):pRoles.add(r); renderPeople(); });
   document.getElementById('addp').onsubmit = async e => { e.preventDefault();
     const name = document.getElementById('pn').value.trim(); if (!name) return;
     if (S.people.some(p=>p.name===name)) return toast('כבר יש עובד בשם הזה. הוסף שם משפחה או אות.');
@@ -811,6 +867,10 @@ function renderSettings(){
   const st = S.settings;
   app.innerHTML = `<h2 style="font-size:32px;margin-bottom:14px">הגדרות שיבוץ</h2>
   <form id="sf" class="cols">
+    <div class="card" style="border-color:${st.live?'var(--green)':'var(--yel)'}"><h3>מצב המערכת</h3>
+      <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:18px"><input type="checkbox" id="slive" style="width:26px;min-height:26px" ${st.live?'checked':''}> <b>LIVE: הסבב התחיל</b></label>
+      <p class="muted">${st.live?'דולק: כל אילוץ מחכה לאישור של אחראי ונשלח בטלגרם. עובדים משנים רק בקשות ממתינות שלהם.':'כבוי (טרום סבב): כולם מכניסים אילוצים, הם מאושרים אוטומטית, אין התראות, והמערכת מחשבת הכול לבד.'}</p>
+    </div>
     <div class="card"><h3>תקופה ואיוש</h3>
       <label>תחילת התקופה<input type="date" id="s1" value="${st.start}" required></label>
       <label>מספר ימים<input type="number" id="s2" min="1" max="366" value="${st.days}"></label>
@@ -833,6 +893,7 @@ function renderSettings(){
     next.days = Math.min(366, Math.max(1, +document.getElementById('s2').value || st.days));
     next.min = Math.max(1, +document.getElementById('s3').value || st.min);
     next.onDays = Math.max(1, +document.getElementById('s4').value || st.onDays);
+    next.live = document.getElementById('slive').checked;
     next.swapDays = [...app.querySelectorAll('[data-sw]')].filter(c=>c.checked).map(c=>+c.dataset.sw);
     next.roles = st.roles.map((r,i) => ({name:app.querySelector(`[data-rn="${i}"]`).value.trim()||r.name, count:Math.max(0,+app.querySelector(`[data-rc="${i}"]`).value||0)}));
     return next;
