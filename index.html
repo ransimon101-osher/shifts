@@ -106,6 +106,7 @@ main{padding-block:20px 60px}
 .padd{min-height:40px;padding:0 12px;border-radius:10px;background:var(--field);border:1px dashed var(--teal);color:var(--ink);font-weight:500}
 .padd:hover{background:var(--swap)}.padd i{font-style:normal;font-size:11px;color:var(--dim)}
 .editc{border-color:var(--yel)}
+.qbtn{min-width:40px;min-height:40px;padding:0;border-radius:50%;font-size:18px;font-weight:800;border:1px solid var(--yel);background:transparent;color:var(--yel)}
 .skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .skin{display:flex;gap:10px;align-items:center;justify-content:flex-start;min-height:56px;background:var(--field);border:2px solid var(--line)}
 .skin span{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);flex:none}.skin.on{border-color:var(--yel)}
@@ -582,7 +583,7 @@ function tourSteps(){
   if (isAdmin()) st.push(
     {sel:'nav a[href="#forecast"]', t:'לאחראי: חיזוי', b:'כאן בודקים סבבים אחרים בלי לשנות את הלוח האמיתי.'},
     {sel:'nav a[href="#people"]', t:'לאחראי: אנשים', b:'הוספת עובדים, קודים, תפקידים והרשאות. בתצוגת יום או שבוע יש גם "מצב עריכה" להזזת אנשים בלחיצה.'});
-  st.push({t:'זהו, אפשר להתחיל ✓', b:'אפשר לחזור להדרכה בכל רגע מהכפתור "הדרכה" למעלה.'});
+  st.push({sel:'#tourb', t:'זהו, אפשר להתחיל ✓', b:'ההדרכה לא תופיע שוב. אם תרצה לראות אותה שוב, לוחצים על סימן השאלה הזה.'});
   return st.filter(x => !x.sel || document.querySelector(x.sel));
 }
 function startTour(){
@@ -593,7 +594,8 @@ function startTour(){
   ov.innerHTML = '<div class="thole"></div><div class="tbub" role="dialog" aria-live="polite"></div>';
   document.body.appendChild(ov);
   const hole = ov.querySelector('.thole'), bub = ov.querySelector('.tbub');
-  const end = () => { try { localStorage.setItem(tourKey(), '1'); } catch(e){} ov.remove(); removeEventListener('resize', show); };
+  const end = () => { try { localStorage.setItem(tourKey(), '1'); } catch(e){} ov.remove(); removeEventListener('resize', show);
+    const u = me(); if (u && !u.tour) { u.tour = true; if (ONLINE) call('tour_done').catch(()=>{}); else save(); } };
   function show(){
     const s1 = steps[i], el = s1.sel && document.querySelector(s1.sel);
     bub.innerHTML = `<div class="muted">${i+1} מתוך ${steps.length}</div><h3>${esc(s1.t)}</h3><p>${esc(s1.b)}</p>
@@ -617,13 +619,15 @@ function startTour(){
   addEventListener('resize', show);
   show();
 }
-function maybeTour(){ let done = false; try { done = !!localStorage.getItem(tourKey()); } catch(e){ done = true; } if (!done) setTimeout(startTour, 300); }
+// ההדרכה עולה רק בכניסה הראשונה של המשתמש (נשמר בשרת, לא משנה מאיזה מכשיר)
+function maybeTour(){ const u = me(); if (!u || u.tour) return; let done = false; try { done = !!localStorage.getItem(tourKey()); } catch(e){}
+  if (done) { u.tour = true; if (ONLINE) call('tour_done').catch(()=>{}); return; } setTimeout(startTour, 300); }
 
 function header(){
   const u = me();
   document.getElementById('demo').hidden = ONLINE;
   document.getElementById('who').innerHTML = u
-    ? `<span style="color:var(--hink)">${esc(u.name)}${isAdmin()?' · <b style="color:var(--yel)">אחראי שיבוץ</b>':''}</span><button id="skinb">ערכת צבע</button><button id="tourb">הדרכה</button><button id="logout">יציאה</button>` : '';
+    ? `<span style="color:var(--hink)">${esc(u.name)}${isAdmin()?' · <b style="color:var(--yel)">אחראי שיבוץ</b>':''}</span><button id="skinb">ערכת צבע</button><button id="tourb" class="qbtn" title="הדרכה" aria-label="הדרכה">?</button><button id="logout">יציאה</button>` : '';
   const pend = S.constraints.filter(c=>c.status==='pending').length;
   const nOpts = isAdmin() && sugCache ? sugCache.opts.length : 0;
   const tabs = !u ? [] : [
@@ -979,7 +983,7 @@ function fcCtx(){
 
 function maybeSuggestPopup(){
   if (!isAdmin() || sugShown || dlg.open || document.getElementById('tour')) return;
-  try { if (!localStorage.getItem(tourKey())) return; } catch(e){}
+  if (!me()?.tour) return;
   sugShown = true;
   const s = suggestions(), crit = s.info.filter(i=>i.lvl==='crit');
   if (!s.opts.length && !crit.length) return;

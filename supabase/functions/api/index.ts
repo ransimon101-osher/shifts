@@ -121,7 +121,7 @@ async function handle(b: any) {
         me: me.id, main: MAIN_ADMIN,
         settings: set?.data,
         people: (people ?? []).map((p: any) => ({
-          id: p.id, name: p.name, roles: p.roles ?? [], admin: p.admin, fair: !!p.fair,
+          id: p.id, name: p.name, roles: p.roles ?? [], admin: p.admin, fair: !!p.fair, tour: p.id === me.id ? !!p.tour_done : undefined,
           code: admin ? p.code : undefined, tg: admin || p.id === me.id ? !!p.telegram_chat_id : undefined,
         })),
         // אילוצים מאושרים של כולם נחוצים לחישוב. ממתינים, נדחים והסברים: רק לאחראי או לבעל הבקשה
@@ -172,6 +172,10 @@ async function handle(b: any) {
       }
       return { ok: true };
     }
+
+    case "tour_done":
+      await db.from("people").update({ tour_done: true }).eq("id", me.id);
+      return { ok: true };
 
     case "tg_off": {
       const id = isUuid(b.id) ? b.id : me.id;
