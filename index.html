@@ -309,8 +309,11 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const P = S.people;
   const covers = makeCovers(st), slots = slotList(st);
   const approved = cons.filter(c => c.status === 'approved');
-  const hard = approved.filter(c => c.kind !== 'dynamic');
-  const dyn = approved.filter(c => c.kind === 'dynamic').sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
+  // שמירה על מסגרת הסבב: אילוץ קשיח שקצר מסבב לא מזיז את הסבב. האדם נשאר בקבוצה שלו ומקבל מחליף רק לימים של האילוץ
+  const clen = c => Math.round((pd(c.to) - pd(c.from)) / 864e5) + 1;
+  const keepFrame = st.keepFrame !== false;
+  const hard = approved.filter(c => c.kind !== 'dynamic' && !(keepFrame && clen(c) < st.onDays));
+  const dyn = approved.filter(c => c.kind === 'dynamic' || (keepFrame && clen(c) < st.onDays)).sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
   const offIn = list => (pid, d) => list.some(c => c.pid === pid && c.from <= d && d <= c.to);
   const offHard = offIn(hard), off = offIn(approved);
   const lock = (d, pid) => locksIn[d+'|'+pid];
@@ -369,7 +372,8 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const subs = new Set();
   const deficit = staff => matchSlots(slots, staff, covers).missing.length;
   dyn.forEach(c => {
-    let end = c.to; for (let k=1;k<=14;k++){ const j = dates.indexOf(add(c.to,k)); if (j >= 0 && isSwap(j)) break; end = add(c.to,k); }
+    // אילוץ דינמי: המחליף נשאר עד יום החילוף הבא. אילוץ קשיח קצר: רק הימים של האילוץ, והאדם חוזר לסבב שלו
+    let end = c.to; if (c.kind === 'dynamic') for (let k=1;k<=14;k++){ const j = dates.indexOf(add(c.to,k)); if (j >= 0 && isSwap(j)) break; end = add(c.to,k); }
     const idx = dates.map((d,i)=>i).filter(i => dates[i] >= c.from && dates[i] <= end && plan[i].includes(c.pid) && lock(dates[i],c.pid) !== 'in');
     if (!idx.length) return;
     const fits = (y, i) => { if (plan[i].includes(y) || off(y, dates[i]) || lock(dates[i], y) === 'out') return false;
@@ -1383,6 +1387,8 @@ function renderSettings(){
     <div class="card"><h3>סבב וחילופים</h3>
       <div class="row"><label style="flex:1">ימי עבודה ברצף<input type="number" id="s4" min="1" value="${st.onDays}"></label>
       <label style="flex:1">ימי בית לפחות לפני חזרה<input type="number" id="s5" min="1" value="${st.minRest||st.onDays}"></label></div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="skf" style="width:22px;min-height:22px" ${st.keepFrame!==false?'checked':''}> שמירה על מסגרת הסבב</label>
+      <p class="muted" style="margin-top:-6px">מסומן: מי שיש לו אילוץ קצר מסבב נשאר בקבוצה שלו, עובד את הימים שהוא יכול, ומחליף נכנס רק לימים של האילוץ. לא מסומן: המערכת מתכננת את הסבב מחדש סביב האילוץ.</p>
       <label>גמישות באורך הסבב (± ימים)<input type="number" id="s6" min="0" max="3" value="${st.flex|0}"></label>
       <p class="muted">גמישות 1 בסבב של 7 = כל אחד יוצא אחרי 6 עד 8 ימים. אף אחד לא נשאר מעבר לזה, גם אם חסר מחליף.</p>
       <label>ימי חילוף<select id="smode"><option value="weekday">ימים קבועים בשבוע</option><option value="periodic">כל כמה ימים (מחזורי)</option><option value="auto">אוטומטי: המערכת בוחרת</option></select></label>
@@ -1419,6 +1425,7 @@ function renderSettings(){
     next.onDays = Math.max(1, +document.getElementById('s4').value || st.onDays);
     next.minRest = Math.max(1, +document.getElementById('s5').value || 1);
     next.flex = Math.min(3, Math.max(0, +document.getElementById('s6').value || 0));
+    next.keepFrame = document.getElementById('skf').checked;
     next.swapMode = modeSel.value;
     next.swapDays = [...app.querySelectorAll('[data-sw]')].filter(c=>c.checked).map(c=>+c.dataset.sw);
     next.period = Math.max(1, +document.getElementById('sper').value || next.onDays);
