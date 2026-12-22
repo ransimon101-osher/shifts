@@ -774,6 +774,8 @@ function dayDetail(d, map, ctx){
       ${x.alerts.map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
       ${ctx.editable?'<p class="muted">לחיצה על "הוצאה" ליד מי שבעבודה, או על שם של מי שבבית, משנה את השיבוץ ליום אחד או לטווח ימים.</p>':''}
     </div>
+    ${(() => { const mv = S.constraints.filter(c => c.status==='approved' && (c.leave?.slice(0,10)===d || c.ret?.slice(0,10)===d));
+      return mv.length ? `<div class="card"><h3>⏰ יציאות והגעות היום</h3>${mv.map(c => `<div class="prow"><b>${esc(person(c.pid)?.name)}</b><span>${c.leave?.slice(0,10)===d?'🚪 יוצא ב-'+esc(c.leave.slice(11)):''}${c.ret?.slice(0,10)===d?'🔙 מגיע ב-'+esc(c.ret.slice(11)):''}</span></div>`).join('')}</div>` : ''; })()}
     <div class="card"><h3>בעבודה (${x.staff.length})</h3><div class="plist">${x.staff.map(id=>{ const p = person(id); const leaving = tomorrow && !tomorrow.staff.includes(id); const lk = ctx.locks[d+'|'+id];
       return `<div class="prow ${match(id)?'hl':''}"><span><b>${esc(p.name)}</b> ${extraRoles(p).length?`<span class="muted">${esc(extraRoles(p).join(', '))}</span>`:''}<br><span class="muted">${x.entered.includes(id)?'נכנס היום ':''}${leaving?'יוצא מחר ':''}${(x.subs||[]).includes(id)?'מחליף ':''}${lk?'· קבוע ידנית':''}</span></span>
         ${ctx.editable?`<span class="row">${lk?`<button data-qc="${id}">ביטול קביעה</button>`:''}<button data-qo="${id}">הוצאה</button></span>`:''}</div>`; }).join('')}</div></div>
@@ -1127,85 +1129,90 @@ function goLive(){
   document.getElementById('ly').onclick = async () => { dlg.close(); const n = {...S.settings, live:true}; await act('set_settings', {settings:n}, () => { S.settings = n; }); render(); };
 }
 
+// טופס אילוץ: בכל אילוץ חובה למלא מתי בדיוק מפסיקים להיות זמינים ומתי זמינים שוב (יום ושעה).
+// יום שבו יוצאים אחרי הצהריים, או חוזרים עד הצהריים, נחשב יום עבודה, ובו יכול להתבצע חילוף.
+const CUT = '12:00';
+function atRange(sd, stt, ed, et){
+  if (!sd || !stt || !ed || !et) return null;
+  const from = stt >= CUT ? add(sd,1) : sd;
+  const to = et <= CUT ? add(ed,-1) : ed;
+  return {from, to, leave:`${sd} ${stt}`, ret:`${ed} ${et}`};
+}
+const atLabel = at => at ? `${dname(at.slice(0,10))} ${at.slice(11)}` : '';
 function constraintForm(ex){
   const t = today(), st = S.settings;
+  const d0 = ex ? (ex.leave ? ex.leave.slice(0,10) : ex.from) : (st.start>t?st.start:t);
+  const t0 = ex?.leave ? ex.leave.slice(11) : '00:00';
+  const d1 = ex ? (ex.ret ? ex.ret.slice(0,10) : add(ex.to,1)) : '';
+  const t1 = ex?.ret ? ex.ret.slice(11) : '';
+  const quick = (id) => `<div class="chips" style="margin-top:4px">${[['00:00','מתחילת היום'],['08:00','08:00'],['12:00','12:00'],['16:00','16:00'],['20:00','20:00']].map(([v,l])=>`<button type="button" class="tagb" data-qt="${id}" data-v="${v}">${l}</button>`).join('')}</div>`;
   openDlg(`<form id="cf" style="display:grid;gap:12px">
     <h3 style="font-size:26px">${ex?'עריכת אילוץ של '+esc(person(ex.pid)?.name):'הגשת אילוץ'}</h3>
     ${isAdmin()&&!ex?`<label>עבור<select id="cp">${S.people.map(p=>`<option value="${p.id}" ${p.id===S.user?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
-    <div class="seg" role="tablist"><button type="button" class="on" data-cm="off">ימים שאני לא יכול</button><button type="button" data-cm="trip">יציאה וחזרה</button><button type="button" data-cm="one">יום אחד</button></div>
-    <div id="cm-off" class="row"><label style="flex:1">היום הראשון שאני לא יכול<input type="date" id="cfrom" value="${ex?ex.from:(st.start>t?st.start:t)}"></label>
-      <label style="flex:1">היום האחרון שאני לא יכול (כולל)<input type="date" id="cto" value="${ex?ex.to:''}"></label></div>
-    <div id="cm-trip" style="display:none;gap:8px">
-      <div class="row"><label style="flex:1">יוצא הביתה ביום<input type="date" id="tl"></label><label style="flex:1">חוזר לעבודה ביום<input type="date" id="tr"></label></div>
-      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="tlw" checked style="width:22px;min-height:22px"> ביום היציאה אני עוד בעבודה (יוצא בסוף היום)</label>
-      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="trw" checked style="width:22px;min-height:22px"> ביום החזרה אני כבר בעבודה (מגיע בבוקר)</label>
-    </div>
-    <div id="cm-one" style="display:none"><label>היום שאני לא יכול<input type="date" id="co"></label></div>
+    <div class="card" style="padding:12px;gap:8px"><b>🚪 לא זמין החל מ-</b>
+      <div class="row"><label style="flex:2">תאריך<input type="date" id="sd" required value="${d0}"></label><label style="flex:1">שעה<input type="time" id="stt" required value="${t0}"></label></div>
+      ${quick('stt')}
+      <span class="muted">אם אתה בעבודה ויוצא באמצע היום, בחר את שעת היציאה.</span></div>
+    <div class="card" style="padding:12px;gap:8px"><b>🔙 זמין שוב החל מ-</b>
+      <div class="row"><label style="flex:2">תאריך<input type="date" id="ed" required value="${d1}"></label><label style="flex:1">שעה<input type="time" id="et" required value="${t1}"></label></div>
+      ${quick('et')}
+      <span class="muted">היום והשעה שבהם אתה יכול להגיע לעבודה שוב.</span></div>
     <div id="cprev" class="alert good" aria-live="polite"></div>
-    ${ex?'':`<div id="clist" class="chips"></div><button type="button" id="cmore" class="padd" style="justify-self:start">+ הוספת עוד טווח לאותה הגשה</button>`}
+    ${ex?'':`<div id="clist" class="chips"></div><button type="button" id="cmore" class="padd" style="justify-self:start">+ הוספת עוד אילוץ לאותה הגשה</button>`}
     <label>סוג<select id="ck"><option value="hard">קשיח, ידוע מראש (נכנס לתכנון הסבב)</option><option value="dynamic">דינמי, קרה עכשיו (מחליף ראש בראש, שאר הלוח לא זז)</option></select></label>
     <label>הסבר קצר<input id="cn" maxlength="120" value="${esc(ex?.note||'')}"></label>
     <div class="row"><button class="pri">${ex?'שמירה':(S.settings.live?'שליחה לאישור':'שמירה')}</button><button type="button" id="cx">ביטול</button></div>
   </form>`);
   if (ex) document.getElementById('ck').value = ex.kind || 'hard';
-  let cm = 'off';
   const $v = id => document.getElementById(id).value;
-  // מחשב את הימים שבהם העובד לא זמין (כולל שני הקצוות), לפי שלוש דרכי הקלט
-  const range = () => {
-    if (cm === 'one') { const d = $v('co'); return d ? {from:d, to:d} : null; }
-    if (cm === 'trip') { const l = $v('tl'), r = $v('tr'); if (!l) return null;
-      const from = document.getElementById('tlw').checked ? add(l,1) : l;
-      const to = r ? (document.getElementById('trw').checked ? add(r,-1) : r) : from;
-      return {from, to}; }
-    const f = $v('cfrom'); if (!f) return null; return {from:f, to:$v('cto') || f};
-  };
+  const range = () => atRange($v('sd'), $v('stt'), $v('ed'), $v('et'));
   const prev = () => {
-    const r = range(), box = document.getElementById('cprev');
-    if (!r) { box.className = 'alert warn'; box.textContent = 'בחרו תאריכים.'; return; }
-    if (r.to < r.from) { box.className = 'alert'; box.textContent = 'לפי מה שבחרתם אין אף יום שבו אתם לא זמינים. בדקו את התאריכים.'; return; }
+    const box = document.getElementById('cprev');
+    const miss = [['sd','תאריך'],['stt','שעה'],['ed','תאריך חזרה'],['et','שעת חזרה']].filter(([id])=>!$v(id)).map(([,l])=>l);
+    if (miss.length) { box.className = 'alert warn'; box.textContent = 'חובה למלא: ' + miss.join(', ') + '.'; return; }
+    const r = range();
+    if (r.ret <= r.leave) { box.className = 'alert'; box.textContent = 'זמן החזרה חייב להיות אחרי זמן היציאה.'; return; }
+    if (r.to < r.from) { box.className = 'alert warn'; box.textContent = 'אין אף יום מלא שבו אתה לא זמין. אם רק צריך לצאת מוקדם או להגיע מאוחר באותו יום, כתוב את זה בהסבר ופנה לאחראי.'; return; }
     const n = Math.round((pd(r.to) - pd(r.from)) / 864e5) + 1;
+    const lines = [];
+    if (r.from !== $v('sd')) lines.push(`ב-${esc(dname($v('sd')))} אתה עוד בעבודה ויוצא ב-${esc($v('stt'))}. אם יש חילוף, המחליף מגיע באותו יום.`);
+    if (r.to !== $v('ed')) lines.push(`ב-${esc(dname($v('ed')))} אתה מגיע ב-${esc($v('et'))} ונחשב בעבודה.`);
+    else lines.push(`ב-${esc(dname($v('ed')))} אתה מגיע רק ב-${esc($v('et'))}, אז היום הזה לא נחשב יום עבודה.`);
     box.className = 'alert good';
-    box.innerHTML = `<b>לא תשובצו ${n===1?'ביום '+esc(dname(r.from)):'מ-'+esc(dname(r.from))+' עד '+esc(dname(r.to))+' ('+n+' ימים, כולל)'}.</b><br>זמינים שוב מ-${esc(dname(add(r.to,1)))}.`;
+    box.innerHTML = `<b>לא תשובץ ${n===1?'ב-'+esc(dname(r.from)):'מ-'+esc(dname(r.from))+' עד '+esc(dname(r.to))+' ('+n+' ימים מלאים)'}.</b><br>${lines.join('<br>')}`;
   };
-  dlg.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { cm = b.dataset.cm;
-    dlg.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('on', x === b));
-    ['off','trip','one'].forEach(k => document.getElementById('cm-'+k).style.display = k===cm ? (k==='trip'?'grid':'') : 'none'); prev(); });
+  dlg.querySelectorAll('[data-qt]').forEach(b => b.onclick = () => { document.getElementById(b.dataset.qt).value = b.dataset.v; prev(); });
   dlg.querySelectorAll('input').forEach(i => i.addEventListener('input', prev));
-  dlg.querySelectorAll('input[type=checkbox]').forEach(i => i.addEventListener('change', prev));
+  document.getElementById('sd').addEventListener('change', () => { if (!$v('ed')) { document.getElementById('ed').value = add($v('sd'),1); prev(); } });
   prev();
-  // כמה טווחים בהגשה אחת
+  const valid = r => r && r.ret > r.leave && r.to >= r.from;
   const batch = [];
   const drawList = () => { const el = document.getElementById('clist'); if (!el) return;
-    el.innerHTML = batch.map((b,i)=>`<span class="echip">${esc(b.from===b.to?dname(b.from):dname(b.from)+' – '+dname(b.to))}<button type="button" class="ex" data-bx="${i}" aria-label="הסרה">✕</button></span>`).join('');
+    el.innerHTML = batch.map((b,i)=>`<span class="echip">${esc(atLabel(b.leave))} ← ${esc(atLabel(b.ret))}<button type="button" class="ex" data-bx="${i}" aria-label="הסרה">✕</button></span>`).join('');
     el.querySelectorAll('[data-bx]').forEach(x => x.onclick = () => { batch.splice(+x.dataset.bx,1); drawList(); }); };
-  document.getElementById('cmore')?.addEventListener('click', () => { const r = range(); if (!r || r.to < r.from) { prev(); return; }
-    batch.push(r); drawList(); ['cfrom','cto','tl','tr','co'].forEach(id => document.getElementById(id).value = ''); prev(); });
+  document.getElementById('cmore')?.addEventListener('click', () => { const r = range(); if (!valid(r)) { prev(); return; }
+    batch.push(r); drawList(); ['sd','stt','ed','et'].forEach(id => document.getElementById(id).value = ''); prev(); });
   document.getElementById('cx').onclick = () => dlg.close();
   document.getElementById('cf').onsubmit = async e => {
     e.preventDefault();
     let r = range();
-    if (!ex && batch.length && (!r || r.to < r.from)) r = null;
-    else if (!r || r.to < r.from) { prev(); return; }
-    if (!ex && (batch.length || r)) {
-      const all = [...batch, ...(r ? [r] : [])];
-      const pid = isAdmin() ? document.getElementById('cp').value : S.user;
-      const kind = document.getElementById('ck').value, note = document.getElementById('cn').value.trim();
-      for (const x of all) {
-        const c = {id:uid(), pid, from:x.from, to:x.to, kind, note, status:S.settings.live?'pending':'approved', created:today()};
-        await act('submit', {pid, from:x.from, to:x.to, kind, note, impact:impactText(impact(c))}, () => { S.constraints.push(c); });
-      }
-      submitted(all.length);
-      return;
-    }
-    const {from, to} = r;
+    if (!valid(r)) { if (ex || !batch.length || $v('sd') || $v('ed')) { prev(); return; } r = null; }
+    const kind = document.getElementById('ck').value, note = document.getElementById('cn').value.trim();
     if (ex) {
-      const upd = {from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim()};
+      const upd = {from:r.from, to:r.to, leave:r.leave, ret:r.ret, kind, note};
       const imp = impactText(impact({...ex, ...upd}));
       dlg.close();
       const run = () => act('edit', {id:ex.id, ...upd, impact:imp}, () => { Object.assign(S.constraints.find(c=>c.id===ex.id), upd, (isAdmin()||!S.settings.live)?{}:{status:'pending'}); });
       if (isAdmin()) await withAnnounce('שינוי אילוץ של '+person(ex.pid)?.name, run); else { await run(); render(); }
       return;
     }
+    const all = [...batch, ...(r ? [r] : [])];
+    const pid = isAdmin() ? document.getElementById('cp').value : S.user;
+    for (const x of all) {
+      const c = {id:uid(), pid, from:x.from, to:x.to, leave:x.leave, ret:x.ret, kind, note, status:S.settings.live?'pending':'approved', created:today()};
+      await act('submit', {pid, from:x.from, to:x.to, leave:x.leave, ret:x.ret, kind, note, impact:impactText(impact(c))}, () => { S.constraints.push(c); });
+    }
+    submitted(all.length);
   };
 }
 function submitted(n){
@@ -1227,7 +1234,7 @@ function renderRequests(){
     const msg = im ? `עדכון סידור: ${p?.name} לא זמין ${short(c.from)}–${short(c.to)}. ${im.ins.length?'נכנסים במקומו: '+im.ins.map(id=>person(id)?.name).join(', '):''}` : '';
     return `<div class="req">
       <div class="row" style="justify-content:space-between"><b>${esc(p?.name)}</b><span class="st ${c.status}">${lbl[c.status]}</span></div>
-      <div>לא זמין ${c.to!==c.from?`${esc(dname(c.from))} – ${esc(dname(c.to))} (כולל)`:esc(dname(c.from))} · זמין שוב ${esc(dname(add(c.to,1)))} · ${c.kind==='hard'?'קשיח':'דינמי'}</div>
+      <div>${c.leave?`🚪 לא זמין מ-${esc(atLabel(c.leave))}<br>🔙 זמין שוב מ-${esc(atLabel(c.ret))}<br><span class="muted">ימים מלאים: ${c.to!==c.from?esc(short(c.from))+' – '+esc(short(c.to)):esc(short(c.from))}</span>`:`לא זמין ${c.to!==c.from?`${esc(dname(c.from))} – ${esc(dname(c.to))} (כולל)`:esc(dname(c.from))} · זמין שוב ${esc(dname(add(c.to,1)))}`} · ${c.kind==='hard'?'קשיח':'דינמי'}</div>
       ${c.note?`<div class="muted">${esc(c.note)}</div>`:''}
       ${im?`<div class="muted">השפעה: ${esc(impactText(im))}</div>
       <div class="row"><button class="ok" data-a="${c.id}">אישור</button><button class="bad" data-r="${c.id}">דחייה</button>

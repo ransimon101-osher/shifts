@@ -28,6 +28,8 @@ const isDate = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.te
 const isUuid = (s: unknown) => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
 const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const short = (d: string) => { const [, m, day] = d.split("-"); return `${+day}/${+m}`; };
+const isAt = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s);
+const fmtAt = (s: string) => `${short(s.slice(0, 10))} ${s.slice(11)}`;
 
 async function tg(method: string, body: unknown) {
   if (!BOT) return null;
@@ -68,6 +70,8 @@ async function notifyAdmins(c: any, p: any, impact: string, edited = false) {
   const text =
     `📋 <b>${edited ? "בקשת אילוץ עודכנה" : "בקשת אילוץ חדשה"}</b>\n\n<b>${esc(p.name)}</b>\n` +
     `${short(c.from_date)}${c.to_date !== c.from_date ? " – " + short(c.to_date) : ""} · ${c.kind === "hard" ? "קשיח" : "דינמי"}\n` +
+    (c.leave_at ? `🚪 לא זמין מ-${fmtAt(c.leave_at)}\n` : "") +
+    (c.return_at ? `🔙 זמין שוב מ-${fmtAt(c.return_at)}\n` : "") +
     (c.note ? `"${esc(c.note)}"\n` : "") +
     (impact ? `\n<i>השפעה משוערת: ${esc(impact)}</i>` : "");
   const keyboard: any[][] = [[
@@ -128,6 +132,7 @@ async function handle(b: any) {
         constraints: (cons ?? []).filter((c: any) => admin || c.person_id === me.id || c.status === "approved").map((c: any) => ({
           id: c.id, pid: c.person_id, from: c.from_date, to: c.to_date, kind: c.kind, status: c.status,
           note: admin || c.person_id === me.id ? c.note : "", created: String(c.created_at).slice(0, 10),
+          leave: c.leave_at ?? null, ret: c.return_at ?? null,
         })),
         locks: Object.fromEntries((locks ?? []).map((l: any) => [l.day + "|" + l.person_id, l.mode])),
       };
@@ -141,6 +146,7 @@ async function handle(b: any) {
       const { data: c, error } = await db.from("constraints").insert({
         person_id: pid, from_date: b.from, to_date: b.to, kind, note: String(b.note ?? "").slice(0, 200),
         status: live ? "pending" : "approved",
+        leave_at: isAt(b.leave) ? b.leave : null, return_at: isAt(b.ret) ? b.ret : null,
       }).select().single();
       if (error) fail("שמירה נכשלה");
       if (live) {
@@ -164,7 +170,8 @@ async function handle(b: any) {
       if (!old) fail("האילוץ לא נמצא");
       const live = await isLive();
       if (!admin && (old.person_id !== me.id || (live && old.status !== "pending"))) fail("אפשר לשנות רק בקשה ממתינה שלך. לשינוי אילוץ שאושר פנה לאחראי.");
-      const upd = { from_date: b.from, to_date: b.to, kind: b.kind === "dynamic" ? "dynamic" : "hard", note: String(b.note ?? "").slice(0, 200) };
+      const upd = { from_date: b.from, to_date: b.to, kind: b.kind === "dynamic" ? "dynamic" : "hard", note: String(b.note ?? "").slice(0, 200),
+        leave_at: isAt(b.leave) ? b.leave : null, return_at: isAt(b.ret) ? b.ret : null };
       const { data: c } = await db.from("constraints").update(upd).eq("id", b.id).select().single();
       if (!admin && live) {
         const { data: p } = await db.from("people").select("*").eq("id", c.person_id).single();
