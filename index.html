@@ -8,16 +8,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#050b07;--panel:#0b2014;--panel2:#123020;--line:#1f4a31;--ink:#f4f8f5;--dim:#a6bfae;--blue:#00843d;--teal:#5fd18f;--yel:#d4af37;--red:#e5483a;--green:#00843d}
+:root,:root[data-skin=green]{color-scheme:dark;--bg:#050b07;--panel:#0b2014;--panel2:#123020;--line:#1f4a31;--ink:#f4f8f5;--dim:#a6bfae;--blue:#00843d;--teal:#5fd18f;--yel:#d4af37;--red:#e5483a;--green:#00843d;--green2:#009a48;--onpri:#fff;--onyel:#0a0a0a;--field:#07170e;--field2:#081a10;--chip:#17402a;--swap:#0f3d22;--inbg:#fff;--inink:#06331b;--badtx:var(--badtx);--h1:#000;--h2:#03140a;--h3:#00532a;--hink:#fff;--eye:#3dff8a;--leaf1:#0a6b33;--leaf2:#0f8a42}
+:root[data-skin=blue]{color-scheme:dark;--bg:#050c1a;--panel:#0b1a33;--panel2:#132848;--line:#24426f;--ink:#f3f6ff;--dim:#a9b8d6;--blue:#1f5fd1;--teal:#7fb0ff;--yel:#ffd400;--red:#ef4a3c;--green:#1f5fd1;--green2:#2b72f0;--onpri:#fff;--onyel:#0a0a0a;--field:#071226;--field2:#08162c;--chip:#183462;--swap:#12305e;--inbg:#ffd400;--inink:#0a1a3a;--badtx:var(--badtx);--h1:#000;--h2:#06122a;--h3:#0a3a8c;--hink:#fff;--eye:#ffd400;--leaf1:#163f86;--leaf2:#1f5fd1}
+:root[data-skin=red]{color-scheme:light;--bg:#fff7f6;--panel:#fff;--panel2:#fde4e2;--line:#f0b9b4;--ink:#2a0b09;--dim:#7a4844;--blue:#d0121b;--teal:#b0151c;--yel:#d0121b;--red:#b00010;--green:#d0121b;--green2:#e61e27;--onpri:#fff;--onyel:#fff;--field:#fff;--field2:#fffafa;--chip:#fde4e2;--swap:#ffe9e7;--inbg:#d0121b;--inink:#fff;--badtx:#b00010;--h1:#fff;--h2:#ffe3e0;--h3:#d0121b;--hink:#2a0b09;--eye:#d0121b;--leaf1:#f19b95;--leaf2:#e5544c}
+:root[data-skin=yellow]{color-scheme:dark;--bg:#080808;--panel:#151515;--panel2:#212121;--line:#3b3b3b;--ink:#fff;--dim:#bdbdbd;--blue:#f5c400;--teal:#ffe066;--yel:#f5c400;--red:#ef4a3c;--green:#f5c400;--green2:#ffd21a;--onpri:#000;--onyel:#000;--field:#0f0f0f;--field2:#121212;--chip:#2b2b2b;--swap:#2a2400;--inbg:#f5c400;--inink:#000;--badtx:var(--badtx);--h1:#000;--h2:#111;--h3:#5c4a00;--hink:#fff;--eye:#f5c400;--leaf1:#3a3a3a;--leaf2:#5c4a00}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Rubik",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Rubik",sans-serif;font-weight:800;line-height:1.05;margin:0}
 button,input,select,textarea{font:inherit;font-size:16px}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel2);color:var(--ink);font-weight:600}
-button.pri{background:var(--green);color:#fff}button.pri:hover{background:#009a48}button.bad{background:var(--red);color:#fff}button.ok{background:#fff;color:#06331b}
-button.on{background:var(--yel);color:#0a0a0a}
+button.pri{background:var(--green);color:var(--onpri)}button.pri:hover{background:var(--green2)}button.bad{background:var(--red);color:#fff}button.ok{background:var(--inbg);color:var(--inink)}
+button.on{background:var(--yel);color:var(--onyel)}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-input,select,textarea{background:#07170e;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+input,select,textarea{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
 textarea{padding:10px;min-height:120px}
 label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 a{color:var(--teal)}
@@ -31,7 +34,7 @@ a{color:var(--teal)}
 <body>
 
 <style>
-header{border-bottom:3px solid var(--yel);background:linear-gradient(100deg,#000 0%,#03140a 45%,#00532a 100%);position:relative;overflow:hidden}
+header{border-bottom:3px solid var(--yel);background:linear-gradient(100deg,var(--h1) 0%,var(--h2) 45%,var(--h3) 100%);position:relative;overflow:hidden}
 header{min-height:128px}
 header .panther{position:absolute;inset-inline-end:0;bottom:-2px;width:min(48vw,380px);pointer-events:none;filter:drop-shadow(0 0 3px rgba(0,180,90,.45))}
 @media(max-width:600px){header .panther{width:46vw;opacity:.55}}
@@ -42,21 +45,21 @@ header h1{font-size:clamp(26px,4vw,40px);font-weight:800}
 header h1 span{color:var(--yel)}
 #who{margin-inline-start:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 nav{display:flex;gap:6px;flex-wrap:wrap;padding-block:0 12px}
-nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;color:var(--ink);text-decoration:none;background:rgba(0,0,0,.55);border:1px solid var(--line)}
-nav a.on{background:var(--green);color:#fff;font-weight:700;box-shadow:inset 0 -3px 0 var(--yel)}
+nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;color:var(--ink);text-decoration:none;background:var(--panel);border:1px solid var(--line)}
+nav a.on{background:var(--green);color:var(--onpri);font-weight:700;box-shadow:inset 0 -3px 0 var(--yel)}
 .badge{background:var(--red);color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
-.demo{background:var(--yel);color:#0a0a0a;font-size:13px;text-align:center;padding:4px 8px}
+.demo{background:var(--yel);color:var(--onyel);font-size:13px;text-align:center;padding:4px 8px}
 </style>
 <div class="demo" id="demo" hidden>מצב הדגמה: נתוני דוגמה שנשמרים רק בדפדפן הזה. אחרי ההתקנה לפי המדריך, כולם רואים את אותו לוח.</div>
 <header>
-  <svg class="panther" viewBox="0 0 320 104" aria-hidden="true"><g transform="translate(4 92) rotate(-35) scale(1.1)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0a6b33"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(30 96) rotate(-70) scale(0.9)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0f8a42"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(250 98) rotate(-150) scale(1.0)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0a6b33"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(292 94) rotate(-115) scale(0.8)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#0c7a3a"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(150 100) rotate(-95) scale(0.7)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="#085a2b"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g>
+  <svg class="panther" viewBox="0 0 320 104" aria-hidden="true"><g transform="translate(4 92) rotate(-35) scale(1.1)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="var(--leaf1)"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(30 96) rotate(-70) scale(0.9)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="var(--leaf2)"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(250 98) rotate(-150) scale(1.0)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="var(--leaf1)"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(292 94) rotate(-115) scale(0.8)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="var(--leaf2)"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g><g transform="translate(150 100) rotate(-95) scale(0.7)"><path d="M0 0 C14 -22 52 -24 70 0 C52 24 14 22 0 0 Z" fill="var(--leaf1)"/><path d="M2 0 L66 0" stroke="#03140a" stroke-width="1.4" opacity=".6"/></g>
 <path fill="#000" d="M44 86 C48 66 82 56 132 56 C172 56 202 52 218 44 C228 34 238 28 248 27 L252 17 L259 25 L266 24 L272 15 L275 28 C283 34 288 42 286 49 C282 54 273 56 265 55 C261 62 265 70 275 77 C285 83 300 84 303 92 L44 93 Z"/>
 <path d="M48 88 C22 94 6 86 8 70 C10 58 24 55 27 64" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round"/>
 <path d="M120 60 C140 64 170 64 196 58" fill="none" stroke="#163b26" stroke-width="1.5" opacity=".8"/>
-<ellipse cx="270" cy="37" rx="3.2" ry="2" fill="#3dff8a"/><ellipse cx="270" cy="37" rx="7" ry="4.5" fill="#3dff8a" opacity=".25"/>
+<ellipse cx="270" cy="37" rx="3.2" ry="2" fill="var(--eye)"/><ellipse cx="270" cy="37" rx="7" ry="4.5" fill="var(--eye)" opacity=".25"/>
 <path d="M279 47 L285 48" stroke="#2a2a2a" stroke-width="1"/></svg>
   <div class="wrap">
-    <h1 class="logo"><span style="color:#fff">סידור</span> <span>משמרות</span></h1>
+    <h1 class="logo"><span style="color:var(--hink)">סידור</span> <span>משמרות</span></h1>
     <div id="who"></div>
   </div>
   <div class="wrap"><nav id="nav"></nav></div>
@@ -74,7 +77,7 @@ main{padding-block:20px 60px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
 .day{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;align-content:start}
 .day.bad{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
-.day.swap{background:linear-gradient(180deg,#0f3d22,var(--panel) 60px)}
+.day.swap{background:linear-gradient(180deg,var(--swap),var(--panel) 60px)}
 .day.click{cursor:pointer}
 .dh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .dh b{font-family:"Red Hat Display","Rubik";font-size:20px}
@@ -82,10 +85,10 @@ main{padding-block:20px 60px}
 .cnt.ok{background:rgba(79,193,198,.25)}.cnt.no{background:var(--red)}
 .tag{font-size:12px;color:var(--yel)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
-.chip{font-size:14px;padding:3px 8px;border-radius:8px;background:#17402a;display:inline-flex;gap:4px;align-items:center}
-.chip.in{background:#fff;color:#06331b;font-weight:700}
+.chip{font-size:14px;padding:3px 8px;border-radius:8px;background:var(--chip);display:inline-flex;gap:4px;align-items:center}
+.chip.in{background:var(--inbg);color:var(--inink);font-weight:700}
 .chip.lock{outline:2px dashed var(--yel);outline-offset:-2px}
-.chip.hl{background:var(--yel);color:#0a0a0a;font-weight:700}
+.chip.hl{background:var(--yel);color:var(--onyel);font-weight:700}
 .chip.home{background:transparent;border:1px solid var(--line);color:var(--dim)}
 .dim .chip:not(.hl){opacity:.35}
 .chip i{font-style:normal;font-size:11px;opacity:.8}
@@ -94,16 +97,23 @@ main{padding-block:20px 60px}
 .fbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
 .fbox summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700}
 .fgrid{display:grid;gap:12px;padding:6px 0 14px}
-.tagb{min-height:36px;padding:0 12px;border-radius:99px;background:#07170e;border:1px solid var(--line);font-weight:500;font-size:14px}
-.tagb.on{background:var(--yel);color:#0a0a0a;border-color:var(--yel);font-weight:700}
-.echip{font-size:15px;padding:4px 4px 4px 10px;border-radius:10px;background:#17402a;display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line)}
-.echip.in{background:#fff;color:#06331b}.echip.lock{outline:2px dashed var(--yel);outline-offset:-2px}
+.tagb{min-height:36px;padding:0 12px;border-radius:99px;background:var(--field);border:1px solid var(--line);font-weight:500;font-size:14px}
+.tagb.on{background:var(--yel);color:var(--onyel);border-color:var(--yel);font-weight:700}
+.echip{font-size:15px;padding:4px 4px 4px 10px;border-radius:10px;background:var(--chip);display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line)}
+.echip.in{background:var(--inbg);color:var(--inink)}.echip.lock{outline:2px dashed var(--yel);outline-offset:-2px}
 .echip i{font-style:normal;font-size:11px;opacity:.75}
 .ex{min-height:32px;min-width:32px;padding:0;border-radius:8px;background:var(--red);color:#fff;font-size:15px;line-height:1}
-.padd{min-height:40px;padding:0 12px;border-radius:10px;background:#07170e;border:1px dashed var(--teal);color:var(--ink);font-weight:500}
-.padd:hover{background:#0f3d22}.padd i{font-style:normal;font-size:11px;color:var(--dim)}
+.padd{min-height:40px;padding:0 12px;border-radius:10px;background:var(--field);border:1px dashed var(--teal);color:var(--ink);font-weight:500}
+.padd:hover{background:var(--swap)}.padd i{font-style:normal;font-size:11px;color:var(--dim)}
 .editc{border-color:var(--yel)}
-.hbox{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;background:#07170e}
+.skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.skin{display:flex;gap:10px;align-items:center;justify-content:flex-start;min-height:56px;background:var(--field);border:2px solid var(--line)}
+.skin span{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);flex:none}.skin.on{border-color:var(--yel)}
+#tour{position:fixed;inset:0;z-index:1000}
+#tour .thole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.65);outline:3px solid var(--yel);transition:all .25s;pointer-events:none}
+#tour .tbub{position:fixed;background:var(--panel);color:var(--ink);border:2px solid var(--yel);border-radius:14px;padding:14px;display:grid;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#tour .tbub h3{font-size:20px}#tour .tbub p{margin:0}
+.hbox{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;background:var(--field)}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--dim);margin:10px 0 16px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:8px;min-width:940px}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -121,7 +131,7 @@ main{padding-block:20px 60px}
 .dayv h2{font-size:clamp(30px,5vw,48px)}
 .plist{display:grid;gap:6px}
 .prow{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel2)}
-.prow.hl{background:var(--yel);color:#0a0a0a}
+.prow.hl{background:var(--yel);color:var(--onyel)}
 </style>
 <main class="wrap" id="app"></main>
 
@@ -131,12 +141,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
-.req{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:#081a10}
+.req{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--field2)}
 .st{font-size:13px;border-radius:99px;padding:1px 9px;background:var(--panel2)}
-.st.pending{background:var(--yel);color:#0a0a0a}.st.approved{background:var(--teal);color:#0a0a0a}.st.rejected{background:var(--red)}
+.st.pending{background:var(--yel);color:var(--onyel)}.st.approved{background:var(--teal);color:var(--onyel)}.st.rejected{background:var(--red)}
 .fair{display:grid;gap:8px}
 .fr{display:grid;grid-template-columns:7em minmax(0,1fr) 8em;gap:10px;align-items:center}
-.fb{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#07170e}
+.fb{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--field)}
 .fb span{display:block;height:100%}
 .big{font-family:"Red Hat Display","Rubik";font-size:44px;font-weight:800;line-height:1}
 .kpis{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:18px}
@@ -147,9 +157,9 @@ table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px so
 .sug{border-inline-start:4px solid var(--teal)}
 .sug.warn{border-color:var(--yel)}.sug.crit{border-color:var(--red)}
 .cmp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:14px}
-.cmp div{background:#07170e;border-radius:8px;padding:6px 8px}
+.cmp div{background:var(--field);border-radius:8px;padding:6px 8px}
 .cmp b{display:block;font-size:18px}
-.better{color:var(--teal)}.worse{color:#ff9a87}
+.better{color:var(--teal)}.worse{color:var(--badtx)}
 </style>
 <dialog id="dlg"></dialog>
 
@@ -519,7 +529,7 @@ const inRange = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
 const allRoles = () => [...new Set([...S.settings.roles.map(r=>r.name), ...S.people.flatMap(p=>p.roles)])];
 function filterPanel(){
   const n = F.people.size + F.roles.size + (F.from||F.to?1:0);
-  return `<details class="fbox" ${fOpen?'open':''} id="fbox"><summary>סינון${n?` <span class="badge" style="background:var(--yel);color:#0a0a0a">${n}</span>`:''}</summary>
+  return `<details class="fbox" ${fOpen?'open':''} id="fbox"><summary>סינון${n?` <span class="badge" style="background:var(--yel);color:var(--onyel)">${n}</span>`:''}</summary>
     <div class="fgrid">
       <div><div class="muted">הסמכות</div><div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${F.roles.has(r)?'on':''}" data-fr="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
       <div><div class="muted">אנשים</div><div class="chips">${S.people.map(p=>`<button type="button" class="tagb ${F.people.has(p.id)?'on':''}" data-fp="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
@@ -542,22 +552,90 @@ const dlg = document.getElementById('dlg');
 const openDlg = html => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
 const appLink = () => location.href.split('#')[0];
 
+// ===== ערכות צבע (לכל משתמש, נשמר במכשיר) =====
+const SKINS = [['green','ירוק-שחור','#00843d','#000'],['blue','כחול-צהוב','#1f5fd1','#ffd400'],['red','אדום-לבן','#d0121b','#fff'],['yellow','צהוב-שחור','#f5c400','#000']];
+const skinKey = () => 'shifts-skin-' + (S?.user || 'anon');
+function applySkin(){ let v = 'green'; try { v = localStorage.getItem(skinKey()) || 'green'; } catch(e){} document.documentElement.dataset.skin = v; }
+function skinDialog(){
+  const curS = document.documentElement.dataset.skin || 'green';
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">ערכת צבע</h3>
+    <div class="skins">${SKINS.map(([k,n,a,b])=>`<button type="button" class="skin ${curS===k?'on':''}" data-skin="${k}"><span style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>${n}</button>`).join('')}</div>
+    <p class="muted">הבחירה נשמרת למשתמש שלך במכשיר הזה.</p><button id="skx">סגירה</button></div>`);
+  dlg.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { try { localStorage.setItem(skinKey(), b.dataset.skin); } catch(e){} applySkin();
+    dlg.querySelectorAll('.skin').forEach(x => x.classList.toggle('on', x === b)); });
+  document.getElementById('skx').onclick = () => dlg.close();
+}
+
+// ===== הדרכה בכניסה הראשונה =====
+const tourKey = () => 'shifts-tour-' + S.user;
+function tourSteps(){
+  const u = me(), live = S.settings.live;
+  const st = [
+    {t:'ברוך הבא 👋', b:`שלום ${u.name}! זו הדרכה קצרה של חצי דקה על הכפתורים החשובים.`},
+    {sel:'nav a[href="#board"]', t:'לוח השיבוץ', b:'כאן רואים מי בעבודה בכל יום בתקופה.'},
+    {sel:'.seg[role=tablist]', t:'יום, שבוע, חודש', b:'מחליפים תצוגה כאן. לחיצה על יום פותחת אותו עם כל הפרטים ועם חלוקת ההאמרים.'},
+    {sel:'#fbox', t:'סינון', b:'פותחים את הסינון ולוחצים "רק אני" כדי לראות איפה אתה משובץ. אפשר לסנן גם לפי אנשים, הסמכות ותאריכים.'},
+    {sel:'#newc', t:'הגשת אילוץ', b: live ? 'יש לך אילוץ? מגישים כאן. הבקשה נשלחת לאחראי השיבוץ לאישור, בלי שתצטרך להתקשר אליו.' : 'יש לך אילוץ? מגישים כאן. לפני תחילת הסבב האילוץ נכנס מיד, והמערכת מסדרת את הלוח לבד.'},
+    {sel:'nav a[href="#requests"]', t:'האילוצים שלי', b:'כאן רואים את המצב של כל אילוץ שהגשת, ואפשר לערוך או לבטל.'},
+    {sel:'#skinb', t:'ערכת צבע', b:'אפשר לבחור צבעים שנוחים לך: ירוק-שחור, כחול-צהוב, אדום-לבן או צהוב-שחור.'},
+  ];
+  if (isAdmin()) st.push(
+    {sel:'nav a[href="#forecast"]', t:'לאחראי: חיזוי', b:'כאן בודקים סבבים אחרים בלי לשנות את הלוח האמיתי.'},
+    {sel:'nav a[href="#people"]', t:'לאחראי: אנשים', b:'הוספת עובדים, קודים, תפקידים והרשאות. בתצוגת יום או שבוע יש גם "מצב עריכה" להזזת אנשים בלחיצה.'});
+  st.push({t:'זהו, אפשר להתחיל ✓', b:'אפשר לחזור להדרכה בכל רגע מהכפתור "הדרכה" למעלה.'});
+  return st.filter(x => !x.sel || document.querySelector(x.sel));
+}
+function startTour(){
+  if (location.hash.slice(1) && location.hash !== '#board') { location.hash = 'board'; }
+  mode = 'grid'; render(); sugShown = true; if (dlg.open) dlg.close();
+  const steps = tourSteps(); let i = 0;
+  const ov = document.createElement('div'); ov.id = 'tour';
+  ov.innerHTML = '<div class="thole"></div><div class="tbub" role="dialog" aria-live="polite"></div>';
+  document.body.appendChild(ov);
+  const hole = ov.querySelector('.thole'), bub = ov.querySelector('.tbub');
+  const end = () => { try { localStorage.setItem(tourKey(), '1'); } catch(e){} ov.remove(); removeEventListener('resize', show); };
+  function show(){
+    const s1 = steps[i], el = s1.sel && document.querySelector(s1.sel);
+    bub.innerHTML = `<div class="muted">${i+1} מתוך ${steps.length}</div><h3>${esc(s1.t)}</h3><p>${esc(s1.b)}</p>
+      <div class="row"><button class="pri" id="tnext">${i===steps.length-1?'סיום':'הבא'}</button>${i>0?'<button id="tprev">הקודם</button>':''}${i<steps.length-1?'<button id="tskip">דלג</button>':''}</div>`;
+    if (el) {
+      el.scrollIntoView({block:'center', inline:'nearest'});
+      const r = el.getBoundingClientRect(), pad = 6;
+      Object.assign(hole.style, {display:'block', top:(r.top-pad)+'px', left:(r.left-pad)+'px', width:(r.width+pad*2)+'px', height:(r.height+pad*2)+'px'});
+      const below = r.bottom + 16 + 200 < innerHeight;
+      const bw = Math.min(340, innerWidth - 24);
+      Object.assign(bub.style, {width:bw+'px', left:Math.max(12, Math.min(innerWidth - bw - 12, r.left + r.width/2 - bw/2))+'px', top: below ? (r.bottom+14)+'px' : '', bottom: below ? '' : (innerHeight - r.top + 14)+'px', transform:''});
+    } else {
+      hole.style.display = 'none';
+      Object.assign(bub.style, {width:Math.min(360, innerWidth-24)+'px', left:'50%', top:'50%', bottom:'', transform:'translate(-50%,-50%)'});
+    }
+    document.getElementById('tnext').onclick = () => { if (i === steps.length-1) end(); else { i++; show(); } };
+    document.getElementById('tprev')?.addEventListener('click', () => { i--; show(); });
+    document.getElementById('tskip')?.addEventListener('click', end);
+    document.getElementById('tnext').focus();
+  }
+  addEventListener('resize', show);
+  show();
+}
+function maybeTour(){ let done = false; try { done = !!localStorage.getItem(tourKey()); } catch(e){ done = true; } if (!done) setTimeout(startTour, 300); }
+
 function header(){
   const u = me();
   document.getElementById('demo').hidden = ONLINE;
   document.getElementById('who').innerHTML = u
-    ? `<span>${esc(u.name)}${isAdmin()?' · <b style="color:var(--yel)">אחראי שיבוץ</b>':''}</span><button id="logout">יציאה</button>` : '';
+    ? `<span style="color:var(--hink)">${esc(u.name)}${isAdmin()?' · <b style="color:var(--yel)">אחראי שיבוץ</b>':''}</span><button id="skinb">ערכת צבע</button><button id="tourb">הדרכה</button><button id="logout">יציאה</button>` : '';
   const pend = S.constraints.filter(c=>c.status==='pending').length;
   const nOpts = isAdmin() && sugCache ? sugCache.opts.length : 0;
   const tabs = !u ? [] : [
     ['board','לוח שיבוץ'], ...((isAdmin() || u.fair) ? [['fair','הוגנות']] : []),
     ['requests', isAdmin() ? `בקשות${pend?` <span class="badge">${pend}</span>`:''}` : 'האילוצים שלי'],
-    ...(isAdmin() ? [['forecast','חיזוי'],['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:#0a0a0a">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
+    ...(isAdmin() ? [['forecast','חיזוי'],['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:var(--onyel)">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
   ];
   document.getElementById('nav').innerHTML = tabs.map(([k,t]) => `<a href="#${k}" class="${view===k?'on':''}">${t}</a>`).join('');
 }
 
 function render(){
+  applySkin();
   if (S.user && !me()) S.user = null;
   const h = location.hash.slice(1);
   view = ['board','fair','requests','optimize','forecast','people','settings'].includes(h) ? h : 'board';
@@ -594,7 +672,7 @@ function renderLogin(){
         if (!p || p.code !== code) throw new Error('שם או קוד שגויים');
         S.user = p.id; save();
       }
-      location.hash = 'board'; render();
+      location.hash = 'board'; render(); maybeTour();
     } catch(ex) { err.textContent = ex.message; err.hidden = false; }
   };
 }
@@ -610,7 +688,7 @@ function dayCard(x, pend){
     <div class="chips">${x.staff.map(id => chip(id, x)).join('')}</div>
     ${x.left.length?`<div class="out">יצאו: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</div>`:''}
     ${pendHere.length?`<div class="pend">ממתין לאישור: ${pendHere.map(c=>esc(person(c.pid)?.name)).join(', ')}</div>`:''}
-    ${x.alerts.map(a=>`<div class="out" style="color:#ff9a87">${esc(a)}</div>`).join('')}
+    ${x.alerts.map(a=>`<div class="out" style="color:var(--badtx)">${esc(a)}</div>`).join('')}
   </div>`;
 }
 function chip(id, x){
@@ -649,7 +727,7 @@ function dayDetail(d, map, ctx){
         : `<span class="chip home ${match(p.id)?'hl':''}">${esc(p.name)}${c?' <i>אילוץ</i>':''}</span>`; }).join('')}</div>
       ${x.left.length?`<p class="out">יצאו היום: ${x.left.map(l=>esc(person(l.pid)?.name)+' ('+esc(l.why)+')').join(', ')}</p>`:''}</div>
     ${g?`<div class="card hum"><h3>האמרים</h3>
-      ${g.map(h=>`<div class="hbox"><b>${esc(h.name)}</b><div class="chips">${h.members.map(m=>`<span class="chip">${esc(person(m.pid)?.name)}${m.as?`<i>${esc(m.as)}</i>`:''}</span>`).join('')}</div>${h.missing.length?`<div class="out" style="color:#ff9a87">חסר: ${esc(h.missing.join(', '))}</div>`:''}</div>`).join('')}
+      ${g.map(h=>`<div class="hbox"><b>${esc(h.name)}</b><div class="chips">${h.members.map(m=>`<span class="chip">${esc(person(m.pid)?.name)}${m.as?`<i>${esc(m.as)}</i>`:''}</span>`).join('')}</div>${h.missing.length?`<div class="out" style="color:var(--badtx)">חסר: ${esc(h.missing.join(', '))}</div>`:''}</div>`).join('')}
       <div class="row"><button class="pri" id="hcopy">העתקה</button><a href="${waLink(hummerText(x,g))}" target="_blank" rel="noopener"><button type="button" class="ok" tabindex="-1">וואטסאפ</button></a>${ctx.editable&&!ctx.sandbox?'<button id="hshuf">ערבוב מחדש</button>':''}</div>
     </div>`:''}
   </div>`;
@@ -715,7 +793,7 @@ function editWeek(from, map){
       return `<div class="day editc ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).length?'bad':''}"><div class="dh"><b>${dname(d)}</b><span class="cnt ${x.staff.length>=S.settings.min?'ok':'no'}">${x.staff.length}/${S.settings.min}</span></div>
         <div class="chips">${x.staff.map(id=>edChip(id,x)).join('')}</div>
         <button type="button" class="padd" data-plus="${d}" style="justify-self:start">+ הוספה ליום</button>
-        ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).map(a=>`<div class="out" style="color:#ff9a87">${esc(a)}</div>`).join('')}</div>`; }).join('')}</div></div>
+        ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).map(a=>`<div class="out" style="color:var(--badtx)">${esc(a)}</div>`).join('')}</div>`; }).join('')}</div></div>
     <div class="card editc" style="margin-top:12px"><h3>הוספה לכל השבוע <span class="muted">(${short(days[0])}–${short(days[days.length-1])}) לחיצה מכניסה לכל הימים שהוא עוד לא בהם</span></h3>
       <div class="chips">${pool.map(id=>{ const p = person(id), n = cnt(id); return `<button type="button" class="padd" data-addw="${id}">+ ${esc(p.name)}${p.roles.length?` <i>${esc(p.roles.join('/'))}</i>`:''}${n?` <i>כבר ${n} ימים</i>`:''}</button>`; }).join('')}</div></div>`;
 }
@@ -861,7 +939,7 @@ function renderForecast(){
     </div>
   </div>
   ${fcDay ? dayDetail(fcDay, map, fcCtx()) + '<div class="row" style="margin:12px 0"><button id="fback">חזרה לכל הימים</button></div>' :
-    `<p class="muted" style="margin-bottom:8px">לחיצה על יום פותחת אותו לעריכה בחיזוי.</p><div class="grid">${m.R.days.map(x=>`<div class="day click ${x.alerts.filter(t=>!t.startsWith('חילוף חריג')).length?'bad':''} ${x.swap?'swap':''}" data-fd="${x.d}" tabindex="0" role="button"><div class="dh"><b>${dname(x.d)}</b><span class="cnt">${x.staff.length}</span></div>${x.swap?'<span class="tag">⇄ חילוף</span>':''}<div class="chips">${x.staff.map(id=>chip(id,x)).join('')}</div>${x.alerts.map(a=>`<div class="out" style="color:#ff9a87">${esc(a)}</div>`).join('')}</div>`).join('')}</div>`}`;
+    `<p class="muted" style="margin-bottom:8px">לחיצה על יום פותחת אותו לעריכה בחיזוי.</p><div class="grid">${m.R.days.map(x=>`<div class="day click ${x.alerts.filter(t=>!t.startsWith('חילוף חריג')).length?'bad':''} ${x.swap?'swap':''}" data-fd="${x.d}" tabindex="0" role="button"><div class="dh"><b>${dname(x.d)}</b><span class="cnt">${x.staff.length}</span></div>${x.swap?'<span class="tag">⇄ חילוף</span>':''}<div class="chips">${x.staff.map(id=>chip(id,x)).join('')}</div>${x.alerts.map(a=>`<div class="out" style="color:var(--badtx)">${esc(a)}</div>`).join('')}</div>`).join('')}</div>`}`;
   const modeSel = document.getElementById('fmode'); modeSel.value = FC.swapMode;
   ['weekday','periodic'].forEach(k => document.getElementById('fx-'+k).style.display = FC.swapMode===k ? '' : 'none');
   const num = (id, def) => Math.max(id==='ff'?0:1, +document.getElementById(id).value || def);
@@ -900,7 +978,8 @@ function fcCtx(){
 }
 
 function maybeSuggestPopup(){
-  if (!isAdmin() || sugShown || dlg.open) return;
+  if (!isAdmin() || sugShown || dlg.open || document.getElementById('tour')) return;
+  try { if (!localStorage.getItem(tourKey())) return; } catch(e){}
   sugShown = true;
   const s = suggestions(), crit = s.info.filter(i=>i.lvl==='crit');
   if (!s.opts.length && !crit.length) return;
@@ -1076,11 +1155,11 @@ function renderFair(){
   <div><div class="big">${(n-target).toFixed(1)}</div><div class="muted">ימי בית בממוצע</div></div>
   <div><div class="big">${n}</div><div class="muted">ימים בתקופה</div></div>
   <div><div class="big">${P.length}</div><div class="muted">אנשים</div></div></div>
-  <div class="legend"><span><span class="chip" style="background:var(--blue)">עבודה</span></span><span><span class="chip" style="background:var(--teal);color:#0a0a0a">בית</span></span><span><span class="chip" style="background:var(--yel);color:#0a0a0a">אילוץ</span></span></div>
+  <div class="legend"><span><span class="chip" style="background:var(--blue)">עבודה</span></span><span><span class="chip" style="background:var(--teal);color:var(--onyel)">בית</span></span><span><span class="chip" style="background:var(--yel);color:var(--onyel)">אילוץ</span></span></div>
   <div class="fair">${rows.map(r => `<div class="fr">
     <b>${esc(r.p.name)}</b>
     <div class="fb" title="עבודה ${r.w}, בית ${r.h}, אילוץ ${r.o}"><span style="width:${r.w/n*100}%;background:var(--blue)"></span><span style="width:${r.h/n*100}%;background:var(--teal)"></span><span style="width:${r.o/n*100}%;background:var(--yel)"></span></div>
-    <span class="muted">${r.w} עבודה · ${r.h} בית <b style="color:${Math.abs(r.w-target)>2?'#ff9a87':'var(--teal)'}">${r.w-target>=0?'+':''}${(r.w-target).toFixed(1)}</b></span>
+    <span class="muted">${r.w} עבודה · ${r.h} בית <b style="color:${Math.abs(r.w-target)>2?'var(--badtx)':'var(--teal)'}">${r.w-target>=0?'+':''}${(r.w-target).toFixed(1)}</b></span>
   </div>`).join('')}</div>
   <p class="muted" style="margin-top:16px">ימי אילוץ לא נספרים כימי בית. המספר הצבעוני הוא הסטייה מהיעד: חיובי אומר שעבד יותר מחלקו, ואותו המנוע ישחרר ראשון.</p>`;
 }
@@ -1276,6 +1355,7 @@ function renderSettings(){
   document.getElementById('reset')?.addEventListener('click', () => { const u = S.user; S = sample(); S.user = u; save(); sugCache = null; render(); });
 }
 
+document.addEventListener('click', e => { if (e.target.id === 'skinb') skinDialog(); if (e.target.id === 'tourb') startTour(); });
 document.addEventListener('click', e => { if (e.target.id === 'logout') {
   if (ONLINE) { call('logout').catch(()=>{}); token = null; try { localStorage.removeItem(TKEY); } catch(x){} }
   S.user = null; save(); location.hash=''; render(); } });
@@ -1287,12 +1367,14 @@ async function boot(data){
     try { token = localStorage.getItem(TKEY); } catch(e){}
     if (token) { try { await refresh(); } catch(e){} }
     render();
+    if (me()) maybeTour();
     setInterval(async () => { if (document.hidden || dlg.open || !token) return; try { await refresh(); render(); } catch(e){} }, 60000);
   } else {
     S = (data && data.people) ? data : (load() || sample());
     S.settings = normSettings(S.settings);
     window.claude?.hot?.snapshot?.(() => S);
     render();
+    if (me()) maybeTour();
   }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
