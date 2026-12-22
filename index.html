@@ -560,12 +560,13 @@ let view = 'board', mode = 'grid', cur = null, sugShown = false, fOpen = false, 
 const F = {people:new Set(), roles:new Set(), from:'', to:'', onlyDays:true};
 let filterInit = '';
 // ברירת מחדל: כל אחד רואה קודם את הלוח של עצמו
-function initMyFilter(){ if (S.user && filterInit !== S.user) { F.people = new Set([S.user]); F.roles.clear(); F.from = F.to = ''; F.onlyDays = true; filterInit = S.user; } }
+function initMyFilter(){ if (S.user && filterInit !== S.user) { F.people = new Set([S.user]); F.roles.clear(); F.from = F.to = ''; F.onlyDays = true; F.auto = true; filterInit = S.user; } }
 const fActive = () => F.people.size > 0 || F.roles.size > 0;
 const match = id => F.people.has(id) || (F.roles.size > 0 && allRolesOf(id).some(r=>F.roles.has(r)));
 const inRange = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
 const allRoles = () => [...new Set([...S.settings.roles.map(r=>r.name), ...S.people.flatMap(p=>p.roles), BASE])];
 function filterPanel(){
+  if (F.auto && view === 'requests') { F.auto = false; F.people.clear(); F.autoCleared = true; }
   const n = F.people.size + F.roles.size + (F.from||F.to?1:0);
   return `<details class="fbox" ${fOpen?'open':''} id="fbox"><summary>סינון${n?` <span class="badge" style="background:var(--yel);color:var(--onyel)">${n}</span>`:''}</summary>
     <div class="fgrid">
@@ -576,7 +577,8 @@ function filterPanel(){
       ${fActive()?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fonly" style="width:22px;min-height:22px" ${F.onlyDays?'checked':''}> בתצוגת כל התקופה: רק ימים שבהם הם בעבודה</label>`:''}
     </div></details>`;
 }
-function bindFilter(redraw){
+function bindFilter(redraw0){
+  const redraw = () => { F.auto = false; redraw0(); };
   const box = document.getElementById('fbox'); if (!box) return;
   box.ontoggle = () => { fOpen = box.open; };
   box.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const r = b.dataset.fr; F.roles.has(r)?F.roles.delete(r):F.roles.add(r); redraw(); });
@@ -682,7 +684,7 @@ function header(){
   const nOpts = isAdmin() && sugCache ? sugCache.opts.length : 0;
   const tabs = !u ? [] : [
     ['board','לוח שיבוץ'], ...((isAdmin() || u.fair) ? [['fair','הוגנות']] : []),
-    ['requests', isAdmin() ? `בקשות${pend?` <span class="badge">${pend}</span>`:''}` : 'האילוצים שלי'],
+    ['requests', isAdmin() ? `כל האילוצים${pend?` <span class="badge">${pend}</span>`:''}` : 'האילוצים שלי'],
     ...(isAdmin() ? [['forecast','חיזוי'],['optimize',`ייעול${nOpts?` <span class="badge" style="background:var(--teal);color:var(--onyel)">${nOpts}</span>`:''}`],['people','אנשים'],['settings','הגדרות']] : [])
   ];
   document.getElementById('nav').innerHTML = tabs.map(([k,t]) => `<a href="#${k}" class="${view===k?'on':''}">${t}</a>`).join('');
@@ -876,6 +878,7 @@ function bindEdit(map){
 }
 
 function renderBoard(){
+  if (F.autoCleared) { F.autoCleared = false; if (!F.people.size && !F.roles.size) { F.people = new Set([S.user]); F.auto = true; } }
   const R = compute();
   const map = new Map(R.days.map(x=>[x.d,x]));
   const st = S.settings, end = add(st.start, st.days-1);
@@ -1224,11 +1227,33 @@ function submitted(n){
   document.getElementById('cagain').onclick = () => { render(); constraintForm(); };
 }
 
+let reqStatus = 'all', reqView = 'table';
 function renderRequests(){
-  const list = (isAdmin() ? S.constraints : S.constraints.filter(c=>c.pid===S.user)).filter(c => (!fActive() || match(c.pid)) && (!F.to || c.from <= F.to) && (!F.from || c.to >= F.from)).slice().sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1) || a.from.localeCompare(b.from));
+  const adm = isAdmin();
+  const base = (adm ? S.constraints : S.constraints.filter(c=>c.pid===S.user)).filter(c => (!adm || F.auto || !fActive() || match(c.pid)) && (!F.to || c.from <= F.to) && (!F.from || c.to >= F.from));
+  const counts = {all:base.length, pending:0, approved:0, rejected:0}; base.forEach(c => counts[c.status]++);
+  const order = S.people.map(p=>p.id);
+  const list = base.filter(c => reqStatus==='all' || c.status===reqStatus).slice()
+    .sort((a,b)=> adm && reqView==='table' ? (order.indexOf(a.pid)-order.indexOf(b.pid)) || a.from.localeCompare(b.from) : (a.status==='pending'?0:1)-(b.status==='pending'?0:1) || a.from.localeCompare(b.from));
   const lbl = {pending:'ממתין',approved:'אושר',rejected:'נדחה'};
-  app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">${isAdmin()?'בקשות אילוץ':'האילוצים שלי'}</h2><button class="pri" id="newc">+ הגשת אילוץ</button></div>
-  ${isAdmin()?filterPanel():''}
+  const when = c => c.leave ? `${esc(atLabel(c.leave))} ← ${esc(atLabel(c.ret))}` : `${esc(dname(c.from))}${c.to!==c.from?' – '+esc(dname(c.to)):''}`;
+  const actions = c => `<div class="row">${c.status==='pending'?`<button class="ok" data-a="${c.id}">אישור</button><button class="bad" data-r="${c.id}">דחייה</button>`:''}<button data-e="${c.id}">עריכה</button>${c.status!=='pending'?`<button data-u="${c.id}">להמתנה</button>`:''}<button data-x="${c.id}">מחיקה</button></div>`;
+  const toolbar = adm ? `<div class="bar">
+      <div class="seg">${[['all','הכל'],['pending','ממתינים'],['approved','מאושרים'],['rejected','נדחו']].map(([k,t])=>`<button class="${reqStatus===k?'on':''}" data-rs="${k}">${t} (${counts[k]})</button>`).join('')}</div>
+      <div class="seg"><button class="${reqView==='table'?'on':''}" data-rv="table">טבלה לפי אדם</button><button class="${reqView==='cards'?'on':''}" data-rv="cards">כרטיסים</button></div>
+      <button type="button" id="rcopy">העתקת הרשימה</button>
+    </div>${filterPanel()}` : '';
+  if (adm && reqView === 'table') {
+    let lastP = null;
+    app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">כל האילוצים</h2><button class="pri" id="newc">+ אילוץ לעובד</button></div>${toolbar}
+    <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>שם</th><th>מתי</th><th>ימים מלאים</th><th>סוג</th><th>מצב</th><th>הסבר</th><th>פעולות</th></tr></thead><tbody>
+    ${list.length ? list.map(c => { const p = person(c.pid), first = lastP !== c.pid; lastP = c.pid;
+      const n = Math.round((pd(c.to)-pd(c.from))/864e5)+1;
+      return `<tr style="${first?'border-top:2px solid var(--line)':''}"><td><b>${first?esc(p?.name):''}</b></td><td>${when(c)}</td><td>${n}</td><td>${c.kind==='hard'?'קשיח':'דינמי'}</td><td><span class="st ${c.status}">${lbl[c.status]}</span></td><td class="muted">${esc(c.note||'')}</td><td>${actions(c)}</td></tr>`; }).join('') : '<tr><td colspan="7" class="muted">אין אילוצים לפי הסינון.</td></tr>'}
+    </tbody></table></div>
+    <p class="muted">${S.people.filter(p=>!base.some(c=>c.pid===p.id)).length} עובדים בלי אילוצים בכלל.</p>`;
+  } else app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">${adm?'כל האילוצים':'האילוצים שלי'}</h2><button class="pri" id="newc">+ ${adm?'אילוץ לעובד':'הגשת אילוץ'}</button></div>
+  ${toolbar}
   <div class="cols" style="margin-top:12px">${list.length ? list.map(c => {
     const p = person(c.pid); const im = isAdmin() && c.status==='pending' ? impact(c) : null;
     const msg = im ? `עדכון סידור: ${p?.name} לא זמין ${short(c.from)}–${short(c.to)}. ${im.ins.length?'נכנסים במקומו: '+im.ins.map(id=>person(id)?.name).join(', '):''}` : '';
@@ -1245,6 +1270,11 @@ function renderRequests(){
     </div>`; }).join('') : '<p class="muted">אין בקשות.</p>'}</div>`;
   document.getElementById('newc').onclick = () => constraintForm();
   bindFilter(renderRequests);
+  app.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { reqStatus = b.dataset.rs; renderRequests(); });
+  app.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { reqView = b.dataset.rv; renderRequests(); });
+  document.getElementById('rcopy')?.addEventListener('click', async e => {
+    const txt = 'אילוצים\n' + list.map(c => `${person(c.pid)?.name}: ${c.leave?atLabel(c.leave)+' ← '+atLabel(c.ret):dname(c.from)+(c.to!==c.from?' – '+dname(c.to):'')} (${lbl[c.status]})${c.note?' · '+c.note:''}`).join('\n');
+    if (await copyText(txt)) e.target.textContent = 'הועתק ✓'; });
   const lblA = {approved:'אושר אילוץ', rejected:'נדחה אילוץ', pending:'אילוץ הוחזר להמתנה'};
   const setSt = async (id, s) => { const c0 = S.constraints.find(x=>x.id===id);
     await withAnnounce(`${lblA[s]} של ${person(c0?.pid)?.name}`, () => act('decide', {id, status:s}, () => { if (c0) c0.status = s; })); };
