@@ -1098,18 +1098,52 @@ function constraintForm(ex){
   openDlg(`<form id="cf" style="display:grid;gap:12px">
     <h3 style="font-size:26px">${ex?'עריכת אילוץ של '+esc(person(ex.pid)?.name):'הגשת אילוץ'}</h3>
     ${isAdmin()&&!ex?`<label>עבור<select id="cp">${S.people.map(p=>`<option value="${p.id}" ${p.id===S.user?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
-    <div class="row"><label style="flex:1">מתאריך<input type="date" id="cfrom" required value="${ex?ex.from:(st.start>t?st.start:t)}"></label>
-    <label style="flex:1">עד תאריך<input type="date" id="cto" value="${ex?ex.to:''}"></label></div>
+    <div class="seg" role="tablist"><button type="button" class="on" data-cm="off">ימים שאני לא יכול</button><button type="button" data-cm="trip">יציאה וחזרה</button><button type="button" data-cm="one">יום אחד</button></div>
+    <div id="cm-off" class="row"><label style="flex:1">היום הראשון שאני לא יכול<input type="date" id="cfrom" value="${ex?ex.from:(st.start>t?st.start:t)}"></label>
+      <label style="flex:1">היום האחרון שאני לא יכול (כולל)<input type="date" id="cto" value="${ex?ex.to:''}"></label></div>
+    <div id="cm-trip" style="display:none;gap:8px">
+      <div class="row"><label style="flex:1">יוצא הביתה ביום<input type="date" id="tl"></label><label style="flex:1">חוזר לעבודה ביום<input type="date" id="tr"></label></div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="tlw" checked style="width:22px;min-height:22px"> ביום היציאה אני עוד בעבודה (יוצא בסוף היום)</label>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="trw" checked style="width:22px;min-height:22px"> ביום החזרה אני כבר בעבודה (מגיע בבוקר)</label>
+    </div>
+    <div id="cm-one" style="display:none"><label>היום שאני לא יכול<input type="date" id="co"></label></div>
+    <div id="cprev" class="alert good" aria-live="polite"></div>
     <label>סוג<select id="ck"><option value="hard">קשיח, ידוע מראש (נכנס לתכנון הסבב)</option><option value="dynamic">דינמי, קרה עכשיו (מחליף ראש בראש, שאר הלוח לא זז)</option></select></label>
     <label>הסבר קצר<input id="cn" maxlength="120" value="${esc(ex?.note||'')}"></label>
     <div class="row"><button class="pri">${ex?'שמירה':(S.settings.live?'שליחה לאישור':'שמירה')}</button><button type="button" id="cx">ביטול</button></div>
   </form>`);
   if (ex) document.getElementById('ck').value = ex.kind || 'hard';
+  let cm = 'off';
+  const $v = id => document.getElementById(id).value;
+  // מחשב את הימים שבהם העובד לא זמין (כולל שני הקצוות), לפי שלוש דרכי הקלט
+  const range = () => {
+    if (cm === 'one') { const d = $v('co'); return d ? {from:d, to:d} : null; }
+    if (cm === 'trip') { const l = $v('tl'), r = $v('tr'); if (!l) return null;
+      const from = document.getElementById('tlw').checked ? add(l,1) : l;
+      const to = r ? (document.getElementById('trw').checked ? add(r,-1) : r) : from;
+      return {from, to}; }
+    const f = $v('cfrom'); if (!f) return null; return {from:f, to:$v('cto') || f};
+  };
+  const prev = () => {
+    const r = range(), box = document.getElementById('cprev');
+    if (!r) { box.className = 'alert warn'; box.textContent = 'בחרו תאריכים.'; return; }
+    if (r.to < r.from) { box.className = 'alert'; box.textContent = 'לפי מה שבחרתם אין אף יום שבו אתם לא זמינים. בדקו את התאריכים.'; return; }
+    const n = Math.round((pd(r.to) - pd(r.from)) / 864e5) + 1;
+    box.className = 'alert good';
+    box.innerHTML = `<b>לא תשובצו ${n===1?'ביום '+esc(dname(r.from)):'מ-'+esc(dname(r.from))+' עד '+esc(dname(r.to))+' ('+n+' ימים, כולל)'}.</b><br>זמינים שוב מ-${esc(dname(add(r.to,1)))}.`;
+  };
+  dlg.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { cm = b.dataset.cm;
+    dlg.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('on', x === b));
+    ['off','trip','one'].forEach(k => document.getElementById('cm-'+k).style.display = k===cm ? (k==='trip'?'grid':'') : 'none'); prev(); });
+  dlg.querySelectorAll('input').forEach(i => i.addEventListener('input', prev));
+  dlg.querySelectorAll('input[type=checkbox]').forEach(i => i.addEventListener('change', prev));
+  prev();
   document.getElementById('cx').onclick = () => dlg.close();
   document.getElementById('cf').onsubmit = async e => {
     e.preventDefault();
-    const from = document.getElementById('cfrom').value, to = document.getElementById('cto').value || from;
-    if (to < from) return;
+    const r = range();
+    if (!r || r.to < r.from) { prev(); return; }
+    const {from, to} = r;
     if (ex) {
       const upd = {from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim()};
       const imp = impactText(impact({...ex, ...upd}));
@@ -1139,7 +1173,7 @@ function renderRequests(){
     const msg = im ? `עדכון סידור: ${p?.name} לא זמין ${short(c.from)}–${short(c.to)}. ${im.ins.length?'נכנסים במקומו: '+im.ins.map(id=>person(id)?.name).join(', '):''}` : '';
     return `<div class="req">
       <div class="row" style="justify-content:space-between"><b>${esc(p?.name)}</b><span class="st ${c.status}">${lbl[c.status]}</span></div>
-      <div>${short(c.from)}${c.to!==c.from?' – '+short(c.to):''} · ${c.kind==='hard'?'קשיח':'דינמי'}</div>
+      <div>לא זמין ${c.to!==c.from?`${esc(dname(c.from))} – ${esc(dname(c.to))} (כולל)`:esc(dname(c.from))} · זמין שוב ${esc(dname(add(c.to,1)))} · ${c.kind==='hard'?'קשיח':'דינמי'}</div>
       ${c.note?`<div class="muted">${esc(c.note)}</div>`:''}
       ${im?`<div class="muted">השפעה: ${esc(impactText(im))}</div>
       <div class="row"><button class="ok" data-a="${c.id}">אישור</button><button class="bad" data-r="${c.id}">דחייה</button>
