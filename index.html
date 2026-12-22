@@ -1250,7 +1250,8 @@ function renderPeople(){
   </div>
   <div class="row" style="margin-bottom:10px"><input id="psearch" placeholder="חיפוש לפי שם" value="${esc(pQuery)}" style="max-width:280px">
     <div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${pRoles.has(r)?'on':''}" data-pr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
-    <span class="muted">${shownP.length} מתוך ${S.people.length}</span></div>
+    <span class="muted">${shownP.length} מתוך ${S.people.length}</span>
+    <button type="button" class="pri" id="bulkcopy">העתקת כל השמות והקודים${shownP.length<S.people.length?' (לפי הסינון)':''}</button></div>
   <div class="scroll"><table><thead><tr><th>שם</th><th>קוד</th><th></th>${roles.map(r=>`<th>${esc(r)}</th>`).join('')}<th>אחראי</th><th>רואה הוגנות</th>${ONLINE?'<th>טלגרם</th>':''}<th></th></tr></thead><tbody>
   ${shownP.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.code||'')}</td>
     <td><div class="row"><button data-copy="${p.id}">העתקה</button><button data-reset="${p.id}" title="קוד חדש">קוד חדש</button></div></td>
@@ -1260,6 +1261,10 @@ function renderPeople(){
     ${ONLINE?`<td>${(p.admin||p.name===S.main)?(p.tg?`<div class="row">✓<button data-tgoff="${p.id}">ניתוק</button></div>`:`<button data-tgl="${p.id}">קישור חיבור</button>`):(p.tg?`<button data-tgoff="${p.id}">ניתוק</button>`:'')}</td>`:''}
     <td>${p.name===S.main||p.id===S.user?'':`<button data-del="${p.id}">הסרה</button>`}</td></tr>`).join('')}
   </tbody></table></div>`;
+  document.getElementById('bulkcopy').onclick = async e => {
+    const text = `קודי כניסה למערכת סידור המשמרות\n${appLink()}\n\n` + shownP.map(p => `${p.name}: ${p.code||''}`).join('\n');
+    if (await copyText(text)) { e.target.textContent = `הועתקו ${shownP.length} ✓`; setTimeout(() => renderPeople(), 1800); }
+  };
   const ps = document.getElementById('psearch');
   ps.oninput = () => { pQuery = ps.value.trim(); renderPeople(); const n = document.getElementById('psearch'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
   app.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { const r = b.dataset.pr; pRoles.has(r)?pRoles.delete(r):pRoles.add(r); renderPeople(); });
