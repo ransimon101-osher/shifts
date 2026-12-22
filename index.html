@@ -561,13 +561,24 @@ const appLink = () => location.href.split('#')[0];
 // ===== ערכות צבע (לכל משתמש, נשמר במכשיר) =====
 const SKINS = [['green','ירוק-שחור','#00843d','#000'],['blue','כחול-צהוב','#1f5fd1','#ffd400'],['red','אדום-לבן','#d0121b','#fff'],['yellow','צהוב-שחור','#f5c400','#000']];
 const skinKey = () => 'shifts-skin-' + (S?.user || 'anon');
-function applySkin(){ let v = 'green'; try { v = localStorage.getItem(skinKey()) || 'green'; } catch(e){} document.documentElement.dataset.skin = v; }
+// הבחירה נשמרת למשתמש בשרת, ולכן נשארת בכל מכשיר עד שהוא משנה אותה
+function applySkin(){
+  let v = me()?.skin || '';
+  try { if (!v) v = localStorage.getItem(skinKey()) || (S?.user ? '' : localStorage.getItem('shifts-skin-last')) || ''; } catch(e){}
+  document.documentElement.dataset.skin = SKINS.some(x=>x[0]===v) ? v : 'green';
+}
+function setSkin(v){
+  const u = me(); if (u) u.skin = v;
+  try { localStorage.setItem(skinKey(), v); localStorage.setItem('shifts-skin-last', v); } catch(e){}
+  if (ONLINE && u) call('set_skin', {skin:v}).catch(()=>{}); else save();
+  applySkin();
+}
 function skinDialog(){
   const curS = document.documentElement.dataset.skin || 'green';
   openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">ערכת צבע</h3>
     <div class="skins">${SKINS.map(([k,n,a,b])=>`<button type="button" class="skin ${curS===k?'on':''}" data-skin="${k}"><span style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>${n}</button>`).join('')}</div>
-    <p class="muted">הבחירה נשמרת למשתמש שלך במכשיר הזה.</p><button id="skx">סגירה</button></div>`);
-  dlg.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { try { localStorage.setItem(skinKey(), b.dataset.skin); } catch(e){} applySkin();
+    <p class="muted">הבחירה נשמרת למשתמש שלך ונשארת בכל מכשיר, עד שתשנה אותה.</p><button id="skx">סגירה</button></div>`);
+  dlg.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { setSkin(b.dataset.skin);
     dlg.querySelectorAll('.skin').forEach(x => x.classList.toggle('on', x === b)); });
   document.getElementById('skx').onclick = () => dlg.close();
 }

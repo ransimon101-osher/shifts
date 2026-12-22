@@ -121,7 +121,7 @@ async function handle(b: any) {
         me: me.id, main: MAIN_ADMIN,
         settings: set?.data,
         people: (people ?? []).map((p: any) => ({
-          id: p.id, name: p.name, roles: p.roles ?? [], admin: p.admin, fair: !!p.fair, tour: p.id === me.id ? !!p.tour_done : undefined,
+          id: p.id, name: p.name, roles: p.roles ?? [], admin: p.admin, fair: !!p.fair, tour: p.id === me.id ? !!p.tour_done : undefined, skin: p.id === me.id ? (p.skin ?? null) : undefined,
           code: admin ? p.code : undefined, tg: admin || p.id === me.id ? !!p.telegram_chat_id : undefined,
         })),
         // אילוצים מאושרים של כולם נחוצים לחישוב. ממתינים, נדחים והסברים: רק לאחראי או לבעל הבקשה
@@ -170,6 +170,12 @@ async function handle(b: any) {
         const { data: p } = await db.from("people").select("*").eq("id", c.person_id).single();
         await notifyAdmins(c, p, String(b.impact ?? "").slice(0, 300), true);
       }
+      return { ok: true };
+    }
+
+    case "set_skin": {
+      const skin = ["green", "blue", "red", "yellow"].includes(b.skin) ? b.skin : null;
+      await db.from("people").update({ skin }).eq("id", me.id);
       return { ok: true };
     }
 
