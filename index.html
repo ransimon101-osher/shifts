@@ -523,7 +523,10 @@ function suggestions(){
 
 // ===== תצוגה =====
 let view = 'board', mode = 'grid', cur = null, sugShown = false, fOpen = false, editMode = false, editBefore = null;
-const F = {people:new Set(), roles:new Set(), from:'', to:''};
+const F = {people:new Set(), roles:new Set(), from:'', to:'', onlyDays:true};
+let filterInit = '';
+// ברירת מחדל: כל אחד רואה קודם את הלוח של עצמו
+function initMyFilter(){ if (S.user && filterInit !== S.user) { F.people = new Set([S.user]); F.roles.clear(); F.from = F.to = ''; F.onlyDays = true; filterInit = S.user; } }
 const fActive = () => F.people.size > 0 || F.roles.size > 0;
 const match = id => F.people.has(id) || (F.roles.size > 0 && (person(id)?.roles||[]).some(r=>F.roles.has(r)));
 const inRange = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
@@ -535,7 +538,8 @@ function filterPanel(){
       <div><div class="muted">הסמכות</div><div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${F.roles.has(r)?'on':''}" data-fr="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
       <div><div class="muted">אנשים</div><div class="chips">${S.people.map(p=>`<button type="button" class="tagb ${F.people.has(p.id)?'on':''}" data-fp="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
       <div class="row" style="align-items:end"><label style="flex:1">מתאריך<input type="date" id="ffrom" value="${F.from}"></label><label style="flex:1">עד תאריך<input type="date" id="fto" value="${F.to}"></label>
-      <button type="button" id="fclear">ניקוי</button>${S.user?`<button type="button" id="fme">רק אני</button>`:''}</div>
+      <button type="button" id="fclear">הצג את כולם</button>${S.user?`<button type="button" id="fme">רק אני</button>`:''}</div>
+      ${fActive()?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fonly" style="width:22px;min-height:22px" ${F.onlyDays?'checked':''}> בתצוגת כל התקופה: רק ימים שבהם הם בעבודה</label>`:''}
     </div></details>`;
 }
 function bindFilter(redraw){
@@ -546,7 +550,8 @@ function bindFilter(redraw){
   document.getElementById('ffrom').onchange = e => { F.from = e.target.value; redraw(); };
   document.getElementById('fto').onchange = e => { F.to = e.target.value; redraw(); };
   document.getElementById('fclear').onclick = () => { F.people.clear(); F.roles.clear(); F.from = F.to = ''; redraw(); };
-  document.getElementById('fme')?.addEventListener('click', () => { F.people.clear(); F.roles.clear(); F.people.add(S.user); redraw(); });
+  document.getElementById('fme')?.addEventListener('click', () => { F.people.clear(); F.roles.clear(); F.people.add(S.user); F.onlyDays = true; redraw(); });
+  document.getElementById('fonly')?.addEventListener('change', e => { F.onlyDays = e.target.checked; redraw(); });
 }
 const app = document.getElementById('app');
 const dlg = document.getElementById('dlg');
@@ -640,6 +645,7 @@ function header(){
 
 function render(){
   applySkin();
+  initMyFilter();
   if (S.user && !me()) S.user = null;
   const h = location.hash.slice(1);
   view = ['board','fair','requests','optimize','forecast','people','settings'].includes(h) ? h : 'board';
@@ -829,14 +835,14 @@ function renderBoard(){
   if (!cur) cur = (today() >= st.start && today() <= end) ? today() : st.start;
   const allAlerts = R.days.flatMap(x => x.alerts.map(a => ({d:x.d, a})));
   const pend = S.constraints.filter(c=>c.status==='pending');
-  const shown = R.days.filter(x=>inRange(x.d));
+  const shown = R.days.filter(x=>inRange(x.d) && (!fActive() || !F.onlyDays || x.staff.some(match)));
   const matched = fActive() ? S.people.filter(p=>match(p.id)) : [];
   const summary = matched.length ? matched.slice(0,12).map(p=>`<b>${esc(p.name)}</b> ${shown.filter(x=>x.staff.includes(p.id)).length} ימים`).join(' · ') + (matched.length>12?` · ועוד ${matched.length-12}`:'') : '';
   const weekFrom = add(cur, -pd(cur).getDay());
   const weekText = Array.from({length:7},(_,i)=>map.get(add(weekFrom,i))).filter(Boolean)
     .map(x=>`${dname(x.d)}: ${x.staff.map(id=>person(id)?.name).join(', ')}`).join('\n');
   let body = '', navLabel = '';
-  if (mode === 'grid') body = shown.length ? `<div class="grid ${fActive()?'dim':''}">${shown.map(x=>dayCard(x,pend)).join('')}</div>` : '<p class="muted">אין ימים בטווח התאריכים שבחרת.</p>';
+  if (mode === 'grid') body = shown.length ? `<div class="grid ${fActive()?'dim':''}">${shown.map(x=>dayCard(x,pend)).join('')}</div>` : (fActive() ? '<p class="muted">אין ימי עבודה לפי הסינון. לחיצה על "הצג את כולם" בסינון מציגה את כל הלוח.</p>' : '<p class="muted">אין ימים בטווח התאריכים שבחרת.</p>');
   if (mode === 'week') {
     navLabel = `${short(weekFrom)} – ${short(add(weekFrom,6))}`;
     body = `<div class="scroll"><div class="week ${fActive()?'dim':''}">${Array.from({length:7},(_,i)=>{ const d = add(weekFrom,i), x = map.get(d);
@@ -872,7 +878,7 @@ function renderBoard(){
   </div>
   ${S.settings.live?'':`<div class="alert warn" style="margin-bottom:12px"><b>טרום סבב:</b> אילוצים נכנסים ומאושרים אוטומטית, בלי התראות. ${isAdmin()?'<button id="golive" class="pri" style="margin-inline-start:8px">מעבר ל-LIVE</button>':'אפשר להגיש, לשנות ולבטל אילוצים בחופשיות.'}</div>`}
   ${filterPanel()}
-  ${summary?`<p style="margin-top:10px">${summary}</p>`:''}
+  ${summary?`<p style="margin-top:10px">${summary}${F.people.size===1&&F.people.has(S.user)&&!F.roles.size?' · <a href="#" id="fall">הצג את כל הלוח</a>':''}</p>`:''}
   ${isAdmin() && (allAlerts.length || pend.length) ? `<div class="alerts">
     ${pend.length?`<div class="alert warn">${pend.length} בקשות אילוץ ממתינות לאישור. <a href="#requests">לבקשות</a></div>`:''}
     ${allAlerts.slice(0,6).map(x=>`<div class="alert">${dname(x.d)}: ${esc(x.a)}</div>`).join('')}
@@ -896,6 +902,7 @@ function renderBoard(){
   });
   document.getElementById('hweek')?.addEventListener('click', async e => { if (await copyText(weekHummers(R, weekFrom))) e.target.textContent = 'הועתק ✓'; });
   bindFilter(renderBoard);
+  document.getElementById('fall')?.addEventListener('click', e => { e.preventDefault(); F.people.clear(); F.roles.clear(); renderBoard(); });
   document.getElementById('golive')?.addEventListener('click', () => goLive());
   document.getElementById('newc').onclick = () => constraintForm();
   const goDay = d => { cur = d; mode = 'day'; renderBoard(); window.scrollTo({top:0}); };
