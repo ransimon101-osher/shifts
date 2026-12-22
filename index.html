@@ -1108,6 +1108,7 @@ function constraintForm(ex){
     </div>
     <div id="cm-one" style="display:none"><label>היום שאני לא יכול<input type="date" id="co"></label></div>
     <div id="cprev" class="alert good" aria-live="polite"></div>
+    ${ex?'':`<div id="clist" class="chips"></div><button type="button" id="cmore" class="padd" style="justify-self:start">+ הוספת עוד טווח לאותה הגשה</button>`}
     <label>סוג<select id="ck"><option value="hard">קשיח, ידוע מראש (נכנס לתכנון הסבב)</option><option value="dynamic">דינמי, קרה עכשיו (מחליף ראש בראש, שאר הלוח לא זז)</option></select></label>
     <label>הסבר קצר<input id="cn" maxlength="120" value="${esc(ex?.note||'')}"></label>
     <div class="row"><button class="pri">${ex?'שמירה':(S.settings.live?'שליחה לאישור':'שמירה')}</button><button type="button" id="cx">ביטול</button></div>
@@ -1138,11 +1139,30 @@ function constraintForm(ex){
   dlg.querySelectorAll('input').forEach(i => i.addEventListener('input', prev));
   dlg.querySelectorAll('input[type=checkbox]').forEach(i => i.addEventListener('change', prev));
   prev();
+  // כמה טווחים בהגשה אחת
+  const batch = [];
+  const drawList = () => { const el = document.getElementById('clist'); if (!el) return;
+    el.innerHTML = batch.map((b,i)=>`<span class="echip">${esc(b.from===b.to?dname(b.from):dname(b.from)+' – '+dname(b.to))}<button type="button" class="ex" data-bx="${i}" aria-label="הסרה">✕</button></span>`).join('');
+    el.querySelectorAll('[data-bx]').forEach(x => x.onclick = () => { batch.splice(+x.dataset.bx,1); drawList(); }); };
+  document.getElementById('cmore')?.addEventListener('click', () => { const r = range(); if (!r || r.to < r.from) { prev(); return; }
+    batch.push(r); drawList(); ['cfrom','cto','tl','tr','co'].forEach(id => document.getElementById(id).value = ''); prev(); });
   document.getElementById('cx').onclick = () => dlg.close();
   document.getElementById('cf').onsubmit = async e => {
     e.preventDefault();
-    const r = range();
-    if (!r || r.to < r.from) { prev(); return; }
+    let r = range();
+    if (!ex && batch.length && (!r || r.to < r.from)) r = null;
+    else if (!r || r.to < r.from) { prev(); return; }
+    if (!ex && (batch.length || r)) {
+      const all = [...batch, ...(r ? [r] : [])];
+      const pid = isAdmin() ? document.getElementById('cp').value : S.user;
+      const kind = document.getElementById('ck').value, note = document.getElementById('cn').value.trim();
+      for (const x of all) {
+        const c = {id:uid(), pid, from:x.from, to:x.to, kind, note, status:S.settings.live?'pending':'approved', created:today()};
+        await act('submit', {pid, from:x.from, to:x.to, kind, note, impact:impactText(impact(c))}, () => { S.constraints.push(c); });
+      }
+      submitted(all.length);
+      return;
+    }
     const {from, to} = r;
     if (ex) {
       const upd = {from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim()};
@@ -1152,15 +1172,15 @@ function constraintForm(ex){
       if (isAdmin()) await withAnnounce('שינוי אילוץ של '+person(ex.pid)?.name, run); else { await run(); render(); }
       return;
     }
-    const pid = isAdmin() ? document.getElementById('cp').value : S.user;
-    const c = {id:uid(), pid, from, to, kind:document.getElementById('ck').value, note:document.getElementById('cn').value.trim(), status:S.settings.live?'pending':'approved', created:today()};
-    const imp = impactText(impact(c));
-    await act('submit', {pid, from, to, kind:c.kind, note:c.note, impact:imp}, () => { S.constraints.push(c); });
-    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">${S.settings.live?'הבקשה נשלחה':'האילוץ נשמר'}</h3>
-      <p class="muted">${S.settings.live?(ONLINE?'אחראי השיבוץ קיבל הודעה בטלגרם.':'אחראי השיבוץ יראה אותה בלשונית הבקשות.')+' אחרי האישור הלוח יתעדכן לכולם.':'אנחנו בטרום סבב, אז האילוץ אושר אוטומטית והלוח כבר חושב מחדש.'}</p>
-      <button class="pri" id="cx">סגירה</button></div>`);
-    document.getElementById('cx').onclick = () => { dlg.close(); render(); };
   };
+}
+function submitted(n){
+  const live = S.settings.live;
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">${live?(n>1?n+' בקשות נשלחו':'הבקשה נשלחה'):(n>1?n+' אילוצים נשמרו':'האילוץ נשמר')}</h3>
+    <p class="muted">${live?(ONLINE?'אחראי השיבוץ קיבל הודעה בטלגרם.':'אחראי השיבוץ יראה אותן בלשונית הבקשות.')+' אחרי האישור הלוח יתעדכן לכולם.':'אנחנו בטרום סבב, אז האילוצים אושרו אוטומטית והלוח כבר חושב מחדש.'}</p>
+    <div class="row"><button class="pri" id="cx">סגירה</button><button id="cagain">הגשת אילוץ נוסף</button></div></div>`);
+  document.getElementById('cx').onclick = () => { dlg.close(); render(); };
+  document.getElementById('cagain').onclick = () => { render(); constraintForm(); };
 }
 
 function renderRequests(){
