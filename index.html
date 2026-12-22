@@ -325,7 +325,11 @@ function audit(R, cons = S.constraints, locks = S.locks){
       else if (locks[d+'|'+p.id] === 'out') legit.push({kind:'יום בודד בבית לפי קביעה ידנית', who:p.name, d});
       else exceptions.push({kind:'יום בודד בבית בגלל השיבוץ', who:p.name, d}); });
   });
+  // מותר לכל היותר חריג אחד של יום בודד בבית שנוצר מהשיבוץ, בכל התקופה
+  const single = exceptions.filter(e => e.kind === 'יום בודד בבית בגלל השיבוץ');
+  if (single.length > 1) single.slice(1).forEach(e => { exceptions.splice(exceptions.indexOf(e), 1); invalid.push({...e, kind:'יותר מיום בודד אחד בבית בגלל השיבוץ'}); });
   R.days.forEach(x => {
+    (hummers(x, st) || []).forEach(h => h.missing.forEach(m => invalid.push({kind:'חוסר באיוש בהאמר', text:`${h.name}: חסר ${m}`, d:x.d})));
     x.alerts.filter(a => !a.startsWith('חילוף חריג')).forEach(a => invalid.push({kind: a.includes('למרות אילוץ') ? 'הפרת אילוץ' : 'חוסר באיוש', text:a, d:x.d}));
     S.people.forEach(p => { const l = locks[x.d+'|'+p.id]; if (l && (l === 'in') !== x.staff.includes(p.id)) invalid.push({kind:'סתירה לקביעה ידנית', who:p.name, d:x.d}); });
   });
@@ -335,7 +339,7 @@ function audit(R, cons = S.constraints, locks = S.locks){
 function auditHtml(au){
   const lbl = ['✓ תקין','⚠ טעון אישור','✕ פסול'][au.status];
   const grp = (list, f) => { const m = {}; list.forEach(e => (m[e.kind] = m[e.kind] || []).push(e)); return Object.entries(m).map(([k,v]) => `<li><b>${esc(k)}</b> (${v.length}): ${esc(v.slice(0,4).map(f).join(' · '))}${v.length>4?' …':''}</li>`).join(''); };
-  const f = e => (e.who ? e.who+' ' : '') + short(e.d) + (e.n ? ` (${e.n} ימים)` : '') + (e.text && e.kind==='חוסר באיוש' ? ' '+e.text : '');
+  const f = e => (e.who ? e.who+' ' : '') + short(e.d) + (e.n ? ` (${e.n} ימים)` : '') + (e.text && e.kind.startsWith('חוסר באיוש') ? ' '+e.text : '');
   return `<div class="alert ${['good','warn',''][au.status]}"><b>בדיקת תקינות: ${lbl}</b>
     ${au.invalid.length?`<div style="margin-top:6px">פוסל:</div><ul style="margin:4px 0">${grp(au.invalid,f)}</ul>`:''}
     ${au.exceptions.length?`<div style="margin-top:6px">טעון אישור:</div><ul style="margin:4px 0">${grp(au.exceptions,f)}</ul>`:''}
@@ -347,10 +351,29 @@ function guardApply(nextSettings, extraLocks, label, applyFn){
   const locks = {...S.locks, ...(extraLocks||{})}; Object.keys(locks).forEach(k => { if (locks[k] === '') delete locks[k]; });
   const R = compute(normSettings(nextSettings), S.constraints, locks), au = audit(R, S.constraints, locks);
   if (au.status === 0) return applyFn();
-  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${esc(label)}: ${au.status===2?'התוצאה פסולה':'נדרש אישור'}</h3>
+  // אם הלוח הנוכחי כבר פסול (למשל חוסר שנובע מאילוצים מאושרים), שינוי שלא מוסיף אף פסילה חדשה מותר באישור, כדי שלא ייווצר מצב שאי אפשר לשנות כלום
+  const cur = audit(compute(), S.constraints, S.locks), key = e => e.kind + '|' + (e.who||'') + '|' + e.d + '|' + (e.text||'');
+  const curKeys = new Set(cur.invalid.map(key)), added = au.invalid.filter(e => !curKeys.has(key(e)));
+  if (au.status === 2 && !added.length) {
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${esc(label)}: הלוח הנוכחי כבר פסול</h3>
+      ${auditHtml(au)}<p class="muted">השינוי לא מוסיף אף פסילה חדשה (${cur.invalid.length} פסילות היום, ${au.invalid.length} אחרי השינוי). אפשר להחיל באישור.</p>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="gok" style="width:22px;min-height:22px"> ראיתי ואני מאשר</label>
+      <div class="row"><button class="pri" id="gy">החלה</button><button id="gn">ביטול</button></div></div>`);
+    document.getElementById('gn').onclick = () => dlg.close();
+    document.getElementById('gy').onclick = async () => { if (!document.getElementById('gok').checked) { document.getElementById('gok').focus(); return; } dlg.close(); await applyFn(); };
+    return;
+  }
+  if (au.status === 2) {
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${esc(label)}: השיבוץ פסול ולא יוחל</h3>
+      ${auditHtml(au)}<p class="muted">${added.length} פסילות חדשות שלא קיימות בלוח היום. צריך לתקן את מה שמופיע תחת "פוסל" (הגדרות, אילוצים או קביעות ידניות) ולנסות שוב. הלוח הנוכחי לא השתנה.</p>
+      <div class="row"><button class="pri" id="gn">הבנתי</button></div></div>`);
+    document.getElementById('gn').onclick = () => dlg.close();
+    return;
+  }
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${esc(label)}: נדרש אישור</h3>
     ${auditHtml(au)}
-    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="gok" style="width:22px;min-height:22px"> ${au.status===2?'אני מבין שהשיבוץ פסול ומחיל אותו בכל זאת':'ראיתי את החריגים ואני מאשר'}</label>
-    <div class="row"><button class="${au.status===2?'bad':'pri'}" id="gy">החלה</button><button id="gn">ביטול</button></div></div>`);
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="gok" style="width:22px;min-height:22px"> ראיתי את החריגים ואני מאשר</label>
+    <div class="row"><button class="pri" id="gy">החלה</button><button id="gn">ביטול</button></div></div>`);
   document.getElementById('gn').onclick = () => dlg.close();
   document.getElementById('gy').onclick = async () => { if (!document.getElementById('gok').checked) { document.getElementById('gok').focus(); return; } dlg.close(); await applyFn(); };
 }
@@ -539,8 +562,11 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
       for (const k of [g.start + 1, g.start - 1]) {
         if (k < 0 || k >= dates.length || !plan[k].includes(p.id) || lock(dates[k], p.id) === 'in') continue;
         const nx = plan[k].filter(z => z !== p.id);
-        const y = P.map(q=>q.id).filter(y => y !== p.id && !plan[k].includes(y) && !off(y, dates[k]) && lock(dates[k], y) !== 'out'
-          && maxOK(st, nx, y) && deficit([...nx, y]) <= deficit(plan[k]) && safeChange(plan, y, [k], true, st)).sort((a,b)=>wk[a]-wk[b])[0];
+        const cand = P.map(q=>q.id).filter(y => y !== p.id && !plan[k].includes(y) && !off(y, dates[k]) && lock(dates[k], y) !== 'out'
+          && maxOK(st, nx, y) && deficit([...nx, y]) <= deficit(plan[k]) && safeChange(plan, y, [k], true, st));
+        // עדיפות: אותו מחליף של יום האילוץ, אחר כך מי שכבר נמצא ביום הסמוך. מחליף שהיה צריך נסיעה נפרדת בשביל יום אחד לא נבחר
+        const rank = y => plan[g.start].includes(y) && subs.has(y+'|'+g.start) ? 0 : plan[g.start].includes(y) ? 1 : 9;
+        const y = cand.filter(y => rank(y) < 9).sort((a,b) => rank(a)-rank(b) || wk[a]-wk[b])[0];
         if (y) { plan[k] = [...nx, y]; subs.add(y+'|'+k); wk[y]++; wk[p.id]--; break; }
       }
     });
@@ -585,9 +611,15 @@ function hummers(x, st = S.settings){
   H.forEach((h,hi) => (h.needs||[]).forEach(alt => slots.push({hi, alt})));
   const used = new Set();
   const elig = s => pool.filter(pid => !used.has(pid) && s.alt.some(a => covers(pid, a)));
+  // שיבוץ לפי התאמה מלאה (מסלולים מתחלפים): אדם עם כמה הסמכות לא "נתפס" לתפקיד שאחר יכול למלא, כשבלעדיו חסר תפקיד אחר
   slots.sort((a,b) => elig(a).length - elig(b).length);
-  slots.forEach(s => { const e = elig(s); if (!e.length) { groups[s.hi].missing.push(s.alt.join('/')); return; }
-    const pid = e[Math.floor(r()*e.length)]; used.add(pid); groups[s.hi].members.push({pid, as:s.alt.find(a=>covers(pid,a))}); });
+  const owner = new Map(), cand = slots.map(s => pool.filter(pid => s.alt.some(a => covers(pid, a))).map(v=>[r(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]));
+  const take = (si, seen) => { for (const pid of cand[si]) { if (seen.has(pid)) continue; seen.add(pid);
+    if (!owner.has(pid) || take(owner.get(pid), seen)) { owner.set(pid, si); return true; } } return false; };
+  const got = slots.map((_, si) => take(si, new Set()));
+  const bySlot = new Map([...owner].map(([pid, si]) => [si, pid]));
+  slots.forEach((s, si) => { const pid = bySlot.get(si); if (pid === undefined) { groups[s.hi].missing.push(s.alt.join('/')); return; }
+    used.add(pid); groups[s.hi].members.push({pid, as:s.alt.find(a=>covers(pid,a))}); });
   pool.filter(pid => !used.has(pid)).forEach(pid => { const g = groups.slice().sort((a,b)=>a.members.length-b.members.length)[0]; g.members.push({pid, as:''}); });
   return groups;
 }
@@ -1610,8 +1642,10 @@ function renderSettings(){
     return next;
   };
   const persist = next => act('set_settings', {settings:next}, () => { S.settings = next; });
-  document.getElementById('hadd').onclick = async () => { const n = read(); n.hummers.push({name:'האמר '+(n.hummers.length+1), needs:[['מפקד'],['נהג','נהג מבצעי']]}); await persist(n); renderSettings(); };
-  app.querySelectorAll('[data-hd]').forEach(b => b.onclick = async () => { const n = read(); n.hummers.splice(+b.dataset.hd,1); await persist(n); renderSettings(); });
+  document.getElementById('hadd').onclick = () => { const n = read(); n.hummers.push({name:'האמר '+(n.hummers.length+1), needs:[['מפקד'],['נהג','נהג מבצעי']]});
+    guardApply(n, null, 'הוספת האמר', async () => { await persist(n); renderSettings(); }); };
+  app.querySelectorAll('[data-hd]').forEach(b => b.onclick = () => { const n = read(); n.hummers.splice(+b.dataset.hd,1);
+    guardApply(n, null, 'הסרת האמר', async () => { await persist(n); renderSettings(); }); });
   document.getElementById('sf').onsubmit = e => { e.preventDefault(); const n = read();
     guardApply(n, null, 'שמירת ההגדרות', async () => { location.hash='board'; await withAnnounce('שינוי בהגדרות השיבוץ', () => persist(n)); }); };
   document.getElementById('reset')?.addEventListener('click', () => { const u = S.user; S = sample(); S.user = u; save(); sugCache = null; render(); });
