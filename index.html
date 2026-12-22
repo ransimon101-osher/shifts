@@ -347,13 +347,26 @@ function auditHtml(au){
 }
 // כל החלה של שינוי שמשפיע על הלוח (הגדרות, ייעול, חיזוי) עוברת בדיקת תקינות.
 // תקין: מוחל מיד. טעון אישור או פסול: מוצג הדוח, וההחלה דורשת סימון מפורש.
+// השוואת פסילות לפי כמות וחומרה: כל פסילה בלוח הנוכחי מכסה לכל היותר פסילה אחת זהה, שאינה חמורה ממנה.
+// חומרה: אורך הרצף לרצף ארוך, 1 לכל השאר. מה שלא כוסה הוא פסילה חדשה.
+const sevOf = e => e.n || 1;
+const baseKey = e => e.kind + '|' + (e.who||'') + '|' + e.d + '|' + (e.text||'');
+function uncovered(next, cur){
+  const pool = {}; cur.forEach(e => (pool[baseKey(e)] = pool[baseKey(e)] || []).push(sevOf(e)));
+  Object.values(pool).forEach(v => v.sort((a,b) => a-b));
+  return next.slice().sort((a,b) => sevOf(a)-sevOf(b)).filter(e => {
+    const v = pool[baseKey(e)]; if (!v) return true;
+    const i = v.findIndex(x => x >= sevOf(e)); if (i < 0) return true;
+    v.splice(i, 1); return false;
+  });
+}
 function guardApply(nextSettings, extraLocks, label, applyFn){
   const locks = {...S.locks, ...(extraLocks||{})}; Object.keys(locks).forEach(k => { if (locks[k] === '') delete locks[k]; });
   const R = compute(normSettings(nextSettings), S.constraints, locks), au = audit(R, S.constraints, locks);
   if (au.status === 0) return applyFn();
   // אם הלוח הנוכחי כבר פסול (למשל חוסר שנובע מאילוצים מאושרים), שינוי שלא מוסיף אף פסילה חדשה מותר באישור, כדי שלא ייווצר מצב שאי אפשר לשנות כלום
-  const cur = audit(compute(), S.constraints, S.locks), key = e => e.kind + '|' + (e.who||'') + '|' + e.d + '|' + (e.text||'');
-  const curKeys = new Set(cur.invalid.map(key)), added = au.invalid.filter(e => !curKeys.has(key(e)));
+  const cur = audit(compute(), S.constraints, S.locks);
+  const added = uncovered(au.invalid, cur.invalid);
   if (au.status === 2 && !added.length) {
     openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${esc(label)}: הלוח הנוכחי כבר פסול</h3>
       ${auditHtml(au)}<p class="muted">השינוי לא מוסיף אף פסילה חדשה (${cur.invalid.length} פסילות היום, ${au.invalid.length} אחרי השינוי). אפשר להחיל באישור.</p>
