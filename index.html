@@ -299,16 +299,24 @@ function spans(bits){
   return {runs, gaps};
 }
 const capOf = st => Math.min(st.onDays + (st.flex|0), st.absoluteMax > 0 ? st.absoluteMax : Infinity);
-// שינוי בטוח: אחרי ההוספה או ההסרה אין רצף מעל התקרה ואין יום בודד בבית בין שני רצפים
-function safeChange(plan, id, idx, present, st){
+// ימי מנוחה מלאים: יום היציאה אינו יום מנוחה מלא. מי שנעדר n ימים בין שני רצפים נח n-1 ימים מלאים.
+// הדרישה: לפחות 2 ימים מלאים. יום מלא אחד מותר רק בגלל בקשה אישית (אילוץ מאושר בתוך ההיעדרות).
+const fullRest = g => g.n - 1;
+const MIN_FULL = 2;
+const gapOwn = (g, ownAt) => { if (!ownAt) return false; for (let i = g.start; i <= g.end; i++) if (ownAt(i)) return true; return false; };
+const restOk = (g, ownAt) => fullRest(g) >= MIN_FULL || (fullRest(g) === 1 && gapOwn(g, ownAt));
+// שינוי בטוח: אחרי ההוספה או ההסרה אין רצף מעל התקרה, ולא נוצרת מנוחה קצרה חדשה (פחות משני ימים מלאים, אלא אם בגלל בקשה אישית)
+function safeChange(plan, id, idx, present, st, ownAt){
   const set = new Set(idx);
+  const before = spans(plan.map(row => row.includes(id))).gaps.filter(g => !restOk(g, ownAt)).map(g => g.start+':'+g.n);
   const {runs, gaps} = spans(plan.map((row,i) => set.has(i) ? present : row.includes(id)));
-  return runs.every(r => r.n <= capOf(st)) && gaps.every(g => g.n >= 2);
+  return runs.every(r => r.n <= capOf(st)) && gaps.every(g => restOk(g, ownAt) || before.includes(g.start+':'+g.n));
 }
 // דוח תקינות ללוח.
 // פסול (2): חוסר באיוש, שיבוץ למרות אילוץ, סתירה לקביעה ידנית, או רצף מעל התקרה המוחלטת.
-// טעון אישור (1): יום בודד בבית שנוצר רק מצורכי השיבוץ, או רצף מעל היעד (סבב + גמישות) ועד התקרה המוחלטת.
-// לגיטימי (מידע): יום בודד בבית בגלל אילוץ אישי או קביעה ידנית של אחראי.
+// פסול גם: אפס ימי מנוחה מלאים, או יום מנוחה מלא אחד מצורכי השיבוץ אחרי רצף של יותר מ-3 ימים, או יותר מפעם אחת בתקופה.
+// טעון אישור (1): פעם אחת בתקופה יום מנוחה מלא אחד מצורכי השיבוץ אחרי רצף של עד 3 ימים, או רצף מעל היעד ועד התקרה המוחלטת.
+// לגיטימי (מידע): יום מנוחה מלא אחד בגלל בקשה אישית.
 const hardCapOf = st => st.absoluteMax > 0 ? st.absoluteMax : st.onDays + (st.flex|0);
 function audit(R, cons = S.constraints, locks = S.locks){
   const st = R.st, invalid = [], exceptions = [], legit = [];
@@ -320,14 +328,17 @@ function audit(R, cons = S.constraints, locks = S.locks){
     runs.forEach(r => { const d = R.days[r.start].d;
       if (r.n > hard) invalid.push({kind:'רצף מעל התקרה המוחלטת', who:p.name, d, n:r.n});
       else if (r.n > soft) exceptions.push({kind:'רצף מעל היעד', who:p.name, d, n:r.n}); });
-    gaps.forEach(g => { if (g.n !== 1) return; const d = R.days[g.start].d;
-      if (ownOff(p.id, d)) legit.push({kind:'יום בודד בבית בגלל אילוץ', who:p.name, d});
-      else if (locks[d+'|'+p.id] === 'out') legit.push({kind:'יום בודד בבית לפי קביעה ידנית', who:p.name, d});
-      else exceptions.push({kind:'יום בודד בבית בגלל השיבוץ', who:p.name, d}); });
+    // מנוחה בין רצפים, בימים מלאים (יום היציאה לא נספר). קביעה ידנית כשלעצמה אינה בקשה אישית
+    gaps.forEach(g => { const full = fullRest(g); if (full >= MIN_FULL) return; const d = R.days[g.start].d;
+      const own = gapOwn(g, i => ownOff(p.id, R.days[i].d)), prev = runs.find(r => r.end === g.start - 1);
+      if (full <= 0) invalid.push({kind:'אפס ימי מנוחה מלאים', who:p.name, d});
+      else if (own) legit.push({kind:'יום מנוחה מלא אחד בגלל בקשה אישית', who:p.name, d});
+      else if (prev && prev.n <= 3) exceptions.push({kind:'יום מנוחה מלא אחד בגלל השיבוץ', who:p.name, d, n:prev.n});
+      else invalid.push({kind:'יום מנוחה מלא אחד אחרי רצף של יותר מ-3 ימים', who:p.name, d, n:prev?.n}); });
   });
-  // מותר לכל היותר חריג אחד של יום בודד בבית שנוצר מהשיבוץ, בכל התקופה
-  const single = exceptions.filter(e => e.kind === 'יום בודד בבית בגלל השיבוץ');
-  if (single.length > 1) single.slice(1).forEach(e => { exceptions.splice(exceptions.indexOf(e), 1); invalid.push({...e, kind:'יותר מיום בודד אחד בבית בגלל השיבוץ'}); });
+  // מותר לכל היותר חריג אחד של יום מנוחה מלא אחד שנוצר מהשיבוץ, בכל התקופה
+  const single = exceptions.filter(e => e.kind === 'יום מנוחה מלא אחד בגלל השיבוץ');
+  if (single.length > 1) single.slice(1).forEach(e => { exceptions.splice(exceptions.indexOf(e), 1); invalid.push({...e, kind:'יותר מפעם אחת יום מנוחה מלא אחד בגלל השיבוץ'}); });
   R.days.forEach(x => {
     (hummers(x, st) || []).forEach(h => h.missing.forEach(m => invalid.push({kind:'חוסר באיוש בהאמר', text:`${h.name}: חסר ${m}`, d:x.d})));
     x.alerts.filter(a => !a.startsWith('חילוף חריג')).forEach(a => invalid.push({kind: a.includes('למרות אילוץ') ? 'הפרת אילוץ' : 'חוסר באיוש', text:a, d:x.d}));
@@ -343,7 +354,7 @@ function auditHtml(au){
   return `<div class="alert ${['good','warn',''][au.status]}"><b>בדיקת תקינות: ${lbl}</b>
     ${au.invalid.length?`<div style="margin-top:6px">פוסל:</div><ul style="margin:4px 0">${grp(au.invalid,f)}</ul>`:''}
     ${au.exceptions.length?`<div style="margin-top:6px">טעון אישור:</div><ul style="margin:4px 0">${grp(au.exceptions,f)}</ul>`:''}
-    ${au.legit.length?`<div class="muted" style="margin-top:6px">לגיטימי: ${au.legit.length} ימים בודדים בבית בגלל אילוץ אישי או קביעה ידנית.</div>`:''}</div>`;
+    ${au.legit.length?`<div class="muted" style="margin-top:6px">לגיטימי: ${au.legit.length} מנוחות של יום מלא אחד בגלל בקשה אישית.</div>`:''}</div>`;
 }
 // כל החלה של שינוי שמשפיע על הלוח (הגדרות, ייעול, חיזוי) עוברת בדיקת תקינות.
 // תקין: מוחל מיד. טעון אישור או פסול: מוצג הדוח, וההחלה דורשת סימון מפורש.
@@ -430,7 +441,8 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const lock1 = () => undefined; // קביעות ידניות לא משנות את תכנון הסבב, רק מוחלפות ראש בראש בשלב 2
   const dates = Array.from({length:st.days}, (_,i) => add(st.start, i));
   const isSwap = swapFn(st, dates);
-  const flex = st.flex|0, cap = capOf(st), dueAt = Math.max(1, st.onDays - flex), minRest = Math.max(1, st.minRest|0 || 1);
+  const ownOf = pid => i => off(pid, dates[i]);
+  const flex = st.flex|0, cap = capOf(st), dueAt = Math.max(1, st.onDays - flex), minRest = Math.max(3, st.minRest|0 || 1); // לפחות שני ימי מנוחה מלאים בין סבבים
   const stint = {}, work = {}, rest = {};
   P.forEach(p => { stint[p.id]=0; work[p.id]=0; rest[p.id]=99; });
   const nextSwap = i => { for (let j=i+1;j<dates.length;j++) if (isSwap(j)) return j; return dates.length; };
@@ -493,8 +505,8 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     // ראש בראש: בודקים את שני הצדדים. המחליף לא עובר את התקרה ולא נשאר יום בודד בבית,
     // ולמי שיוצא לא נוצר יום בודד בבית שאינו חלק מהאילוץ שלו
     const absentOk = list => { const set = new Set(list); const {gaps} = spans(plan.map((row,i) => set.has(i) ? false : row.includes(c.pid)));
-      return gaps.every(g => g.n >= 2 || off(c.pid, dates[g.start])); };
-    const pick2 = list => absentOk(list) ? P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i)) && safeChange(plan, y, list, true, st)).sort((a,b)=>wk[a]-wk[b])[0] : undefined;
+      return gaps.every(g => restOk(g, ownOf(c.pid)) || gapOwn(g, ownOf(c.pid))); };
+    const pick2 = list => absentOk(list) ? P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i)) && safeChange(plan, y, list, true, st, ownOf(y))).sort((a,b)=>wk[a]-wk[b])[0] : undefined;
     const whole = pick2(idx);
     idx.forEach(i => {
       const y = whole || pick2([i]);
@@ -555,7 +567,7 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
               if (!maxOK(st, nx, pid) || deficit([...nx, pid]) > deficit(plan[k])) break;
               seg.push(k);
             }
-            while (seg.length >= chunk && (!safeChange(plan, pid, seg, true, st) || !safeChange(plan, x, seg, false, st))) seg.pop();
+            while (seg.length >= chunk && (!safeChange(plan, pid, seg, true, st, ownOf(pid)) || !safeChange(plan, x, seg, false, st, ownOf(x)))) seg.pop();
             if (seg.length < chunk || wk[x] - seg.length < wk[pid] + seg.length) continue;
             const score = wk[x] * 100 + seg.length;
             if (!best || score > best.score) best = {x, seg, score};
@@ -568,21 +580,24 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     }
   }
 
-  // שלב 5: יום בודד בבית בגלל אילוץ אישי הוא לגיטימי, אבל אם אפשר להרחיב את היציאה ליומיים בלי לפגוע בשום כלל, מרחיבים
+  // שלב 5: יציאה בגלל בקשה אישית שנותנת פחות משני ימי מנוחה מלאים: מאריכים כשאפשר בלי לפגוע בשום כלל.
+  // עדיפות לאותו מחליף שכבר מחליף ביום הסמוך, כדי לא ליצור נסיעה או חילוף נוסף
   P.forEach(p => {
-    const {gaps} = spans(plan.map(row => row.includes(p.id)));
-    gaps.filter(g => g.n === 1 && off(p.id, dates[g.start])).forEach(g => {
-      for (const k of [g.start + 1, g.start - 1]) {
+    for (let round = 0; round < 4; round++) {
+      const g = spans(plan.map(row => row.includes(p.id))).gaps.find(g => fullRest(g) < MIN_FULL && gapOwn(g, ownOf(p.id)));
+      if (!g) break;
+      let done = false;
+      for (const k of [g.end + 1, g.start - 1]) {
         if (k < 0 || k >= dates.length || !plan[k].includes(p.id) || lock(dates[k], p.id) === 'in') continue;
-        const nx = plan[k].filter(z => z !== p.id);
+        const near = k === g.end + 1 ? g.end : g.start, nx = plan[k].filter(z => z !== p.id);
         const cand = P.map(q=>q.id).filter(y => y !== p.id && !plan[k].includes(y) && !off(y, dates[k]) && lock(dates[k], y) !== 'out'
-          && maxOK(st, nx, y) && deficit([...nx, y]) <= deficit(plan[k]) && safeChange(plan, y, [k], true, st));
-        // עדיפות: אותו מחליף של יום האילוץ, אחר כך מי שכבר נמצא ביום הסמוך. מחליף שהיה צריך נסיעה נפרדת בשביל יום אחד לא נבחר
-        const rank = y => plan[g.start].includes(y) && subs.has(y+'|'+g.start) ? 0 : plan[g.start].includes(y) ? 1 : 9;
+          && maxOK(st, nx, y) && deficit([...nx, y]) <= deficit(plan[k]) && safeChange(plan, y, [k], true, st, ownOf(y)));
+        const rank = y => plan[near].includes(y) && subs.has(y+'|'+near) ? 0 : plan[near].includes(y) ? 1 : 9;
         const y = cand.filter(y => rank(y) < 9).sort((a,b) => rank(a)-rank(b) || wk[a]-wk[b])[0];
-        if (y) { plan[k] = [...nx, y]; subs.add(y+'|'+k); wk[y]++; wk[p.id]--; break; }
+        if (y) { plan[k] = [...nx, y]; subs.add(y+'|'+k); wk[y]++; wk[p.id]--; done = true; break; }
       }
-    });
+      if (!done) break;
+    }
   });
 
   const out = [];
