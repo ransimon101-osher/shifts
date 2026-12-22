@@ -301,7 +301,7 @@ function resolveSettings(st, cons = S.constraints, locks = S.locks){
   for (let per = Math.max(1, st.onDays - Math.max(1,flex)); per <= st.onDays + Math.max(1,flex); per++)
     for (let f = 1; f <= per; f++) opts.push({...st, swapMode:'periodic', period:per, firstLen:f});
   let best = null;
-  opts.forEach(o => { const m = metricsRaw(o, cons, locks); const sc = m.alerts*100 + m.dev*8 + m.trips*0.6 + Math.max(0, m.maxStint - st.onDays - flex)*20;
+  opts.forEach(o => { const m = metricsRaw(o, cons, locks); const sc = m.alerts*100 + m.dev*8 + m.trips*0.6 + Math.max(0, m.maxStint - st.onDays)*6 + Math.max(0, m.maxStint - st.onDays - flex)*20;
     if (!best || sc < best.sc) best = {sc, o}; });
   AUTO.key = key; AUTO.st = {...best.o, autoPicked:true};
   return AUTO.st;
@@ -337,7 +337,9 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     let staff = prev.filter(pid => lock1(d,pid) !== 'out' && !(offHard(pid,d) && lock1(d,pid) !== 'in'));
     // אף אחד לא עושה שני סבבים ברצף: מי שהגיע לתקרה יוצא גם אם אין מחליף
     staff = staff.filter(pid => { if (stint[pid] >= cap && lock1(d,pid) !== 'in') { justLeft.add(pid); return false; } return true; });
-    if (swap && i > 0) staff = staff.filter(pid => { if (stint[pid] >= dueAt && lock1(d,pid) !== 'in') { justLeft.add(pid); return false; } return true; });
+    // יוצאים בסוף הסבב. הגמישות משמשת רק כדי ליישר ליום חילוף: יוצאים מוקדם רק אם עד יום החילוף הבא היו עוברים את התקרה
+    const gapNext = (() => { for (let j=i+1;j<dates.length;j++) if (isSwap(j)) return j - i; return dates.length - i; })();
+    if (swap && i > 0) staff = staff.filter(pid => { if ((stint[pid] >= st.onDays || (stint[pid] >= dueAt && stint[pid] + gapNext > cap)) && lock1(d,pid) !== 'in') { justLeft.add(pid); return false; } return true; });
     P.forEach(p => { if (lock1(d,p.id)==='in' && !staff.includes(p.id)) staff.push(p.id); });
     const ns = nextSwap(i);
     const reach = pid => { let k=0; for (let j=i;j<Math.min(ns,dates.length);j++){ if (offHard(pid,dates[j])) break; k++; } return k; };
@@ -418,29 +420,40 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     });
   });
 
-  // שלב 4: השלמה הוגנת. מי שעבד הרבה פחות מהממוצע ופנוי כמה ימים רצופים, נכנס לימים האלה
-  // במקום מי שעבד הכי הרבה, בקצה של הרצף שלו (כדי לא לפצל לו סבב)
+  // שלב 4: השלמה הוגנת. מי שעבד הרבה פחות מהממוצע (בדרך כלל בגלל אילוצים) נכנס לימים שבהם הוא פנוי,
+  // גם אם זה לא סבב שלם. הוא מחליף את מי שעבד הכי הרבה, בתחילת או בסוף הרצף שלו, כדי לא לפצל לו סבב
   if (st.fillGaps !== false) {
     const chunk = Math.max(1, st.minChunk || 2);
-    for (let pass = 0; pass < 3; pass++) {
+    const freeD = (pid, k) => !plan[k].includes(pid) && !off(pid, dates[k]) && lock(dates[k], pid) !== 'out';
+    const runsOf = (x) => { const r = []; let k = 0; while (k < dates.length) { if (!plan[k].includes(x)) { k++; continue; } let e = k; while (e+1 < dates.length && plan[e+1].includes(x)) e++; r.push([k,e]); k = e+1; } return r; };
+    for (let pass = 0; pass < 6; pass++) {
       const avg = P.reduce((n,p)=>n+wk[p.id],0) / Math.max(1,P.length);
-      P.map(p=>p.id).filter(id => wk[id] < avg - chunk).sort((a,b)=>wk[a]-wk[b]).forEach(pid => {
-        let i = 0;
-        while (i < dates.length) {
-          const free = j => !plan[j].includes(pid) && !off(pid, dates[j]) && lock(dates[j], pid) !== 'out';
-          if (!free(i)) { i++; continue; }
-          let j = i; while (j+1 < dates.length && free(j+1)) j++;
-          const win = []; for (let k=i;k<=j;k++) win.push(k);
-          if (win.length >= chunk && wk[pid] < avg - 1) {
-            const edge = x => !plan[i-1]?.includes(x) || !plan[j+1]?.includes(x);
-            const ok = x => x !== pid && win.every(k => plan[k].includes(x) && lock(dates[k], x) !== 'in') && edge(x) && wk[x] - win.length >= wk[pid] + win.length
-              && win.every(k => { const nx = plan[k].filter(z=>z!==x); return maxOK(st, nx, pid) && deficit([...nx, pid]) <= deficit(plan[k]); });
-            const x = P.map(p=>p.id).filter(ok).sort((a,b)=>wk[b]-wk[a])[0];
-            if (x) { win.forEach(k => { plan[k] = [...plan[k].filter(z=>z!==x), pid]; subs.add(pid+'|'+k); }); wk[pid] += win.length; wk[x] -= win.length; }
+      let moved = false;
+      P.map(p=>p.id).filter(id => wk[id] < avg - 1).sort((a,b)=>wk[a]-wk[b]).forEach(pid => {
+        const need = Math.round(avg - wk[pid]);
+        if (need < chunk) return;
+        let best = null;
+        P.map(p=>p.id).filter(x => x !== pid && wk[x] >= wk[pid] + 2*chunk).forEach(x => runsOf(x).forEach(([a, e]) => {
+          const lim = Math.min(need, Math.floor((wk[x] - wk[pid]) / 2));
+          // קטע בתחילת הרצף של x או בסופו, שבו pid פנוי
+          for (const fromStart of [true, false]) {
+            const seg = [];
+            for (let t = 0; t < Math.min(lim, e - a); t++) {
+              const k = fromStart ? a + t : e - t;
+              if (!freeD(pid, k) || lock(dates[k], x) === 'in') break;
+              const nx = plan[k].filter(z => z !== x);
+              if (!maxOK(st, nx, pid) || deficit([...nx, pid]) > deficit(plan[k])) break;
+              seg.push(k);
+            }
+            if (seg.length < chunk || wk[x] - seg.length < wk[pid] + seg.length) continue;
+            const score = wk[x] * 100 + seg.length;
+            if (!best || score > best.score) best = {x, seg, score};
           }
-          i = j+1;
-        }
+        }));
+        if (best) { best.seg.forEach(k => { plan[k] = [...plan[k].filter(z => z !== best.x), pid]; subs.add(pid+'|'+k); });
+          wk[pid] += best.seg.length; wk[best.x] -= best.seg.length; moved = true; }
       });
+      if (!moved) break;
     }
   }
 
@@ -456,7 +469,8 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     const miss = matchSlots(slots, staff, covers).missing;
     [...new Set(miss)].forEach(r => { const n = miss.filter(x=>x===r).length; alerts.push(`חסר ${r}${n>1?' ×'+n:''}`); });
     st.roles.forEach(r => { if (r.max > 0) { const n = staff.filter(pid=>(person(pid)?.roles||[]).includes(r.name)).length; if (n > r.max) alerts.push(`יותר מדי ${r.name} (${n})`); } });
-    const offSwap = !swap && entered.length > 0;
+    // חילוף באמצע שבוע מסומן רק אם הוא לא החלפה מתוכננת (ראש בראש או השלמה הוגנת)
+    const offSwap = !swap && entered.some(x => !subs.has(x+'|'+i) && !(i && subs.has(prevS.find(z=>!staff.includes(z))+'|'+(i-1))));
     if (offSwap) alerts.push('חילוף חריג מחוץ ליום חילוף');
     staff.filter(pid => off(pid,d)).forEach(pid => alerts.push(`${person(pid)?.name} שובץ למרות אילוץ`));
     P.forEach(p => { run[p.id] = staff.includes(p.id) ? (run[p.id]||0)+1 : 0; maxStint = Math.max(maxStint, run[p.id]); });
