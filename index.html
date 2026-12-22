@@ -414,6 +414,32 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     });
   });
 
+  // שלב 4: השלמה הוגנת. מי שעבד הרבה פחות מהממוצע ופנוי כמה ימים רצופים, נכנס לימים האלה
+  // במקום מי שעבד הכי הרבה, בקצה של הרצף שלו (כדי לא לפצל לו סבב)
+  if (st.fillGaps !== false) {
+    const chunk = Math.max(1, st.minChunk || 2);
+    for (let pass = 0; pass < 3; pass++) {
+      const avg = P.reduce((n,p)=>n+wk[p.id],0) / Math.max(1,P.length);
+      P.map(p=>p.id).filter(id => wk[id] < avg - chunk).sort((a,b)=>wk[a]-wk[b]).forEach(pid => {
+        let i = 0;
+        while (i < dates.length) {
+          const free = j => !plan[j].includes(pid) && !off(pid, dates[j]) && lock(dates[j], pid) !== 'out';
+          if (!free(i)) { i++; continue; }
+          let j = i; while (j+1 < dates.length && free(j+1)) j++;
+          const win = []; for (let k=i;k<=j;k++) win.push(k);
+          if (win.length >= chunk && wk[pid] < avg - 1) {
+            const edge = x => !plan[i-1]?.includes(x) || !plan[j+1]?.includes(x);
+            const ok = x => x !== pid && win.every(k => plan[k].includes(x) && lock(dates[k], x) !== 'in') && edge(x) && wk[x] - win.length >= wk[pid] + win.length
+              && win.every(k => { const nx = plan[k].filter(z=>z!==x); return maxOK(st, nx, pid) && deficit([...nx, pid]) <= deficit(plan[k]); });
+            const x = P.map(p=>p.id).filter(ok).sort((a,b)=>wk[b]-wk[a])[0];
+            if (x) { win.forEach(k => { plan[k] = [...plan[k].filter(z=>z!==x), pid]; subs.add(pid+'|'+k); }); wk[pid] += win.length; wk[x] -= win.length; }
+          }
+          i = j+1;
+        }
+      });
+    }
+  }
+
   const out = [];
   let maxStint = 0; const run = {};
   dates.forEach((d, i) => {
@@ -1389,6 +1415,8 @@ function renderSettings(){
       <label style="flex:1">ימי בית לפחות לפני חזרה<input type="number" id="s5" min="1" value="${st.minRest||st.onDays}"></label></div>
       <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="skf" style="width:22px;min-height:22px" ${st.keepFrame!==false?'checked':''}> שמירה על מסגרת הסבב</label>
       <p class="muted" style="margin-top:-6px">מסומן: מי שיש לו אילוץ קצר מסבב נשאר בקבוצה שלו, עובד את הימים שהוא יכול, ומחליף נכנס רק לימים של האילוץ. לא מסומן: המערכת מתכננת את הסבב מחדש סביב האילוץ.</p>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="sfg" style="width:22px;min-height:22px" ${st.fillGaps!==false?'checked':''}> השלמה הוגנת בימים בודדים</label>
+      <p class="muted" style="margin-top:-6px">מי שעבד הרבה פחות מהממוצע (למשל בגלל אילוצים) ופנוי לפחות <input type="number" id="smc" min="1" max="7" value="${st.minChunk||2}" style="width:64px;min-height:36px;display:inline-block"> ימים רצופים, נכנס לימים האלה במקום מי שעבד הכי הרבה.</p>
       <label>גמישות באורך הסבב (± ימים)<input type="number" id="s6" min="0" max="3" value="${st.flex|0}"></label>
       <p class="muted">גמישות 1 בסבב של 7 = כל אחד יוצא אחרי 6 עד 8 ימים. אף אחד לא נשאר מעבר לזה, גם אם חסר מחליף.</p>
       <label>ימי חילוף<select id="smode"><option value="weekday">ימים קבועים בשבוע</option><option value="periodic">כל כמה ימים (מחזורי)</option><option value="auto">אוטומטי: המערכת בוחרת</option></select></label>
@@ -1401,8 +1429,8 @@ function renderSettings(){
       <div style="display:grid;gap:6px">${roles.map((r,i)=>{ const q = rq(r); return `<div class="row"><b style="flex:2">${esc(r)}</b><label style="flex:1">מינ׳<input type="number" min="0" data-rc="${i}" value="${q.count|0}"></label><label style="flex:1">מקס׳<input type="number" min="0" data-rm="${i}" value="${q.max|0}"></label></div>`; }).join('')}</div>
     </div>
     <div class="card"><h3>מי יכול למלא גם תפקיד אחר</h3>
-      <p class="muted">למשל: מפקד יכול למלא גם לוחם. כותבים את התפקידים מופרדים בפסיק. המנוע מאזן את העבודה בין כל מי שיכול למלא תפקיד.</p>
-      <div style="display:grid;gap:6px">${roles.map((r,i)=>`<label>${esc(r)} יכול למלא גם<input data-cv="${i}" value="${esc(cv(r))}" placeholder="ריק = רק את התפקיד שלו"></label>`).join('')}</div>
+      <p class="muted">הכיוון חשוב: בשורה של <b>מפקד</b> כותבים <b>לוחם</b> = מפקד יכול לשמש כלוחם. לא להפך: אם בשורה של לוחם כותבים מפקד, המערכת תשבץ לוחמים כמפקדים.</p>
+      <div style="display:grid;gap:6px">${roles.map((r,i)=>`<label>מי שהוא <b style="color:var(--ink)">${esc(r)}</b> יכול לשמש גם בתור:<input data-cv="${i}" value="${esc(cv(r))}" placeholder="ריק = רק ${esc(r)}"></label>`).join('')}</div>
     </div>
     <div class="card"><h3>האמרים</h3>
       <p class="muted">לכל האמר: מה חובה שיהיה בו. מפרידים בפסיק, וחלופות עם לוכסן. לדוגמה: <b>מפקד, נהג/נהג מבצעי, חובש</b>. שאר האנשים מתחלקים באקראי.</p>
@@ -1426,6 +1454,8 @@ function renderSettings(){
     next.minRest = Math.max(1, +document.getElementById('s5').value || 1);
     next.flex = Math.min(3, Math.max(0, +document.getElementById('s6').value || 0));
     next.keepFrame = document.getElementById('skf').checked;
+    next.fillGaps = document.getElementById('sfg').checked;
+    next.minChunk = Math.max(1, +document.getElementById('smc').value || 2);
     next.swapMode = modeSel.value;
     next.swapDays = [...app.querySelectorAll('[data-sw]')].filter(c=>c.checked).map(c=>+c.dataset.sw);
     next.period = Math.max(1, +document.getElementById('sper').value || next.onDays);
