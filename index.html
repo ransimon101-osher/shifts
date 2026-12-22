@@ -96,6 +96,13 @@ main{padding-block:20px 60px}
 .fgrid{display:grid;gap:12px;padding:6px 0 14px}
 .tagb{min-height:36px;padding:0 12px;border-radius:99px;background:#07170e;border:1px solid var(--line);font-weight:500;font-size:14px}
 .tagb.on{background:var(--yel);color:#0a0a0a;border-color:var(--yel);font-weight:700}
+.echip{font-size:15px;padding:4px 4px 4px 10px;border-radius:10px;background:#17402a;display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line)}
+.echip.in{background:#fff;color:#06331b}.echip.lock{outline:2px dashed var(--yel);outline-offset:-2px}
+.echip i{font-style:normal;font-size:11px;opacity:.75}
+.ex{min-height:32px;min-width:32px;padding:0;border-radius:8px;background:var(--red);color:#fff;font-size:15px;line-height:1}
+.padd{min-height:40px;padding:0 12px;border-radius:10px;background:#07170e;border:1px dashed var(--teal);color:var(--ink);font-weight:500}
+.padd:hover{background:#0f3d22}.padd i{font-style:normal;font-size:11px;color:var(--dim)}
+.editc{border-color:var(--yel)}
 .hbox{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;background:#07170e}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--dim);margin:10px 0 16px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:8px;min-width:940px}
@@ -370,7 +377,10 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const lockSub = {}, lockRm = {};
   dates.forEach((d, i) => {
     plan[i].filter(pid => lock(d,pid) === 'out').forEach(x => {
+      const before = [...plan[i]];
       plan[i] = plan[i].filter(z => z !== x); wk[x]--;
+      // הסרה ידנית מסירה בלבד. אם חסר מישהו, היום מסומן והאחראי מוסיף מהרשימה
+      return;
       const fitsL = y => !plan[i].includes(y) && y !== x && !off(y,d) && lock(d,y) !== 'out' && maxOK(st, plan[i], y) && deficit([...plan[i], y]) <= deficit([...plan[i], x]);
       const prevY = lockSub[(i-1)+'|'+x];
       const y = (prevY && fitsL(prevY)) ? prevY : P.map(p=>p.id).filter(fitsL).sort((a,b)=>wk[a]-wk[b])[0];
@@ -379,6 +389,7 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     P.forEach(p => {
       if (lock(d,p.id) !== 'in' || plan[i].includes(p.id)) return;
       plan[i].push(p.id); wk[p.id]++;
+      return; // הוספה ידנית מוסיפה בלבד. להוצאה משתמשים בכפתור ההסרה
       if (plan[i].length <= st.min) return;
       const mm = matchSlots(slots, plan[i], covers);
       const ok = z => z !== p.id && !mm.used.has(z) && lock(d,z) !== 'in';
@@ -500,7 +511,7 @@ function suggestions(){
 }
 
 // ===== תצוגה =====
-let view = 'board', mode = 'grid', cur = null, sugShown = false, fOpen = false;
+let view = 'board', mode = 'grid', cur = null, sugShown = false, fOpen = false, editMode = false, editBefore = null;
 const F = {people:new Set(), roles:new Set(), from:'', to:''};
 const fActive = () => F.people.size > 0 || F.roles.size > 0;
 const match = id => F.people.has(id) || (F.roles.size > 0 && (person(id)?.roles||[]).some(r=>F.roles.has(r)));
@@ -652,7 +663,7 @@ function bindDayDetail(d, map, ctx, redraw){
     openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${lbl}: ${esc(p.name)}</h3>
       <div class="row"><label style="flex:1">מתאריך<input type="date" id="qf" value="${d}"></label><label style="flex:1">עד תאריך<input type="date" id="qt" value="${d}"></label></div>
       <div class="row"><button type="button" data-qr="day">רק היום</button><button type="button" data-qr="swap">עד יום החילוף הבא</button><button type="button" data-qr="end">עד סוף התקופה</button></div>
-      <p class="muted">${mode==='out'?'המערכת תכניס מחליף אוטומטית לימים האלה.':mode==='in'?'המערכת תתאים את השאר סביבו.':'החזרת הימים האלה להחלטת המנוע.'}${ctx.sandbox?' זה שינוי בחיזוי בלבד, הלוח האמיתי לא משתנה.':''}</p>
+      <p class="muted">${mode==='out'?'אם בלעדיו יחסר מינימום או תפקיד חובה, הימים יסומנו באדום ותוכל להוסיף מישהו אחר.':mode==='in'?'המערכת תתאים את השאר סביבו.':'החזרת הימים האלה להחלטת המנוע.'}${ctx.sandbox?' זה שינוי בחיזוי בלבד, הלוח האמיתי לא משתנה.':''}</p>
       <div class="row"><button class="pri" id="qy">אישור</button><button id="qn">ביטול</button></div></div>`);
     dlg.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { document.getElementById('qt').value = {day:d, swap:nextSwapDay(), end:endDay()}[b.dataset.qr]; });
     document.getElementById('qn').onclick = () => dlg.close();
@@ -670,6 +681,62 @@ function bindDayDetail(d, map, ctx, redraw){
   document.getElementById('hshuf')?.addEventListener('click', async () => {
     const n = {...S.settings, hseed:{...(S.settings.hseed||{}), [d]:((S.settings.hseed||{})[d]||0)+1}};
     await act('set_settings', {settings:n}, () => { S.settings = n; }); redraw();
+  });
+}
+
+// ===== מצב עריכה: הסרה והוספה בלחיצה אחת =====
+function edChip(id, x){
+  const p = person(id); const lk = S.locks[x.d+'|'+id];
+  return `<span class="echip ${x.entered.includes(id)?'in':''} ${lk==='in'?'lock':''}">${esc(p?.name)}${p?.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}<button type="button" class="ex" data-rm="${id}" data-d="${x.d}" aria-label="הסרת ${esc(p?.name)} מ${dname(x.d)}">✕</button></span>`;
+}
+function poolBtns(ids, attrs){
+  return ids.map(id => { const p = person(id); return `<button type="button" class="padd" ${attrs(id)}>+ ${esc(p.name)}${p.roles.length?` <i>${esc(p.roles.join('/'))}</i>`:''}</button>`; }).join('') || '<span class="muted">כולם כבר בעבודה</span>';
+}
+function editDay(d, map){
+  const x = map.get(d); if (!x) return `<div class="card"><p class="muted">היום הזה מחוץ לתקופת השיבוץ.</p></div>`;
+  const home = S.people.filter(p=>!x.staff.includes(p.id)).map(p=>p.id);
+  const off = S.constraints.filter(c=>c.status==='approved' && c.from<=d && d<=c.to).map(c=>c.pid);
+  return `<div class="card editc"><div class="row" style="justify-content:space-between"><h2>${dname(d)}</h2><span class="cnt ${x.staff.length>=S.settings.min&&!x.alerts.length?'ok':'no'}">${x.staff.length}/${S.settings.min}</span></div>
+    ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
+    <h3>בעבודה <span class="muted">לחיצה על ✕ מסירה מהיום</span></h3>
+    <div class="chips">${x.staff.map(id=>edChip(id,x)).join('')}</div>
+    <h3>לא בעבודה <span class="muted">לחיצה מוסיפה ליום</span></h3>
+    <div class="chips">${poolBtns(home.filter(id=>!off.includes(id)), id=>`data-add="${id}" data-d="${d}"`)}</div>
+    ${off.length?`<details><summary class="muted">באילוץ (${off.filter(id=>home.includes(id)).length})</summary><div class="chips">${poolBtns(off.filter(id=>home.includes(id)), id=>`data-add="${id}" data-d="${d}" data-off="1"`)}</div></details>`:''}
+  </div>`;
+}
+function editWeek(from, map){
+  const days = Array.from({length:7},(_,i)=>add(from,i)).filter(d=>map.has(d));
+  if (!days.length) return '<p class="muted">השבוע הזה מחוץ לתקופה.</p>';
+  const cnt = id => days.filter(d=>map.get(d).staff.includes(id)).length;
+  const pool = S.people.map(p=>p.id).filter(id => cnt(id) < days.length).sort((a,b)=>cnt(a)-cnt(b));
+  return `<div class="scroll"><div class="week">${Array.from({length:7},(_,i)=>{ const d = add(from,i), x = map.get(d);
+      if (!x) return `<div class="day" style="opacity:.4"><div class="dh"><b>${dname(d)}</b></div><span class="out">מחוץ לתקופה</span></div>`;
+      return `<div class="day editc ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).length?'bad':''}"><div class="dh"><b>${dname(d)}</b><span class="cnt ${x.staff.length>=S.settings.min?'ok':'no'}">${x.staff.length}/${S.settings.min}</span></div>
+        <div class="chips">${x.staff.map(id=>edChip(id,x)).join('')}</div>
+        <button type="button" class="padd" data-plus="${d}" style="justify-self:start">+ הוספה ליום</button>
+        ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).map(a=>`<div class="out" style="color:#ff9a87">${esc(a)}</div>`).join('')}</div>`; }).join('')}</div></div>
+    <div class="card editc" style="margin-top:12px"><h3>הוספה לכל השבוע <span class="muted">(${short(days[0])}–${short(days[days.length-1])}) לחיצה מכניסה לכל הימים שהוא עוד לא בהם</span></h3>
+      <div class="chips">${pool.map(id=>{ const p = person(id), n = cnt(id); return `<button type="button" class="padd" data-addw="${id}">+ ${esc(p.name)}${p.roles.length?` <i>${esc(p.roles.join('/'))}</i>`:''}${n?` <i>כבר ${n} ימים</i>`:''}</button>`; }).join('')}</div></div>`;
+}
+function bindEdit(map){
+  const go = async (pid, dates, mode) => {
+    // מאחד ימים רצופים לטווחים
+    const sorted = [...dates].sort(); let i = 0;
+    while (i < sorted.length) { let j = i; while (j+1 < sorted.length && sorted[j+1] === add(sorted[j],1)) j++;
+      await act('lock_range', {pid, from:sorted[i], to:sorted[j], mode}, () => { for (let d = sorted[i]; d <= sorted[j]; d = add(d,1)) S.locks[d+'|'+pid] = mode; });
+      i = j+1; }
+    sugCache = null; renderBoard();
+  };
+  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = e => { e.stopPropagation(); b.disabled = true; go(b.dataset.rm, [b.dataset.d], 'out'); });
+  app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { b.disabled = true; go(b.dataset.add, [b.dataset.d], 'in'); });
+  app.querySelectorAll('[data-addw]').forEach(b => b.onclick = () => { b.disabled = true; const id = b.dataset.addw;
+    go(id, [...map.values()].filter(x => x.d >= add(cur, -pd(cur).getDay()) && x.d <= add(cur, 6-pd(cur).getDay()) && !x.staff.includes(id)).map(x=>x.d), 'in'); });
+  app.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => { const d = b.dataset.plus, x = map.get(d);
+    const home = S.people.map(p=>p.id).filter(id=>!x.staff.includes(id));
+    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">הוספה ל${dname(d)}</h3><div class="chips">${poolBtns(home, id=>`data-pick="${id}"`)}</div><button id="px">סגירה</button></div>`);
+    document.getElementById('px').onclick = () => dlg.close();
+    dlg.querySelectorAll('[data-pick]').forEach(c => c.onclick = () => { dlg.close(); go(c.dataset.pick, [d], 'in'); });
   });
 }
 
@@ -707,11 +774,13 @@ function renderBoard(){
   }
   if (mode === 'day') {
     navLabel = dname(cur);
-    body = dayDetail(cur, map, realCtx());
+    body = editMode ? editDay(cur, map) : dayDetail(cur, map, realCtx());
   }
+  if (mode === 'week' && editMode) body = editWeek(weekFrom, map);
   app.innerHTML = `
   <div class="bar">
     <div class="seg" role="tablist">${[['grid','כל התקופה'],['day','יום'],['week','שבוע'],['month','חודש']].map(([k,t])=>`<button class="${mode===k?'on':''}" data-mode="${k}">${t}</button>`).join('')}</div>
+    ${isAdmin() && (mode==='day'||mode==='week')?`<button id="edm" class="${editMode?'pri':''}" style="${editMode?'':'border:1px solid var(--yel)'}">${editMode?'✓ סיום עריכה':'✎ מצב עריכה'}</button>`:''}
     ${mode!=='grid'?`<div class="seg"><button id="prev" aria-label="קודם">→</button><button id="tday">היום</button><button id="next" aria-label="הבא">←</button><b style="align-self:center;padding-inline:8px">${navLabel}</b></div>`:''}
   </div>
   <div class="bar">
@@ -729,19 +798,26 @@ function renderBoard(){
   </div>`:''}
   ${mode!=='day'?`<div class="legend"><span><span class="chip in">שם</span> נכנס היום</span><span><span class="chip lock">שם</span> קבוע ידנית</span><span class="tag">⇄ יום חילוף</span><span>לחיצה על יום פותחת אותו</span></div>`:''}
   ${body}`;
-  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; renderBoard(); });
+  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode;
+    if (editMode && mode !== 'day' && mode !== 'week') { editMode = false; const bf = editBefore; editBefore = null; renderBoard(); if (bf) announceDiff(bf, 'עדכון ידני'); return; }
+    renderBoard(); });
   const step = {day:1, week:7}[mode];
   const move = dir => { if (mode==='month') { const c = pd(cur); cur = fd(new Date(c.getFullYear(), c.getMonth()+dir, 1)); } else cur = add(cur, dir*step); renderBoard(); };
   document.getElementById('prev')?.addEventListener('click', () => move(-1));
   document.getElementById('next')?.addEventListener('click', () => move(1));
   document.getElementById('tday')?.addEventListener('click', () => { cur = today(); renderBoard(); });
-  if (mode === 'day') bindDayDetail(cur, map, realCtx(), renderBoard);
+  if (mode === 'day' && !editMode) bindDayDetail(cur, map, realCtx(), renderBoard);
+  if (editMode) bindEdit(map);
+  document.getElementById('edm')?.addEventListener('click', () => {
+    if (!editMode) { editMode = true; editBefore = new Map(R.days.map(x=>[x.d,x])); renderBoard(); }
+    else { editMode = false; const b = editBefore; editBefore = null; renderBoard(); if (b) announceDiff(b, 'עדכון ידני'); }
+  });
   document.getElementById('hweek')?.addEventListener('click', async e => { if (await copyText(weekHummers(R, weekFrom))) e.target.textContent = 'הועתק ✓'; });
   bindFilter(renderBoard);
   document.getElementById('golive')?.addEventListener('click', () => goLive());
   document.getElementById('newc').onclick = () => constraintForm();
   const goDay = d => { cur = d; mode = 'day'; renderBoard(); window.scrollTo({top:0}); };
-  app.querySelectorAll('.day.click, [data-go]').forEach(el => {
+  if (!editMode) app.querySelectorAll('.day.click, [data-go]').forEach(el => {
     const d = el.dataset.d || el.dataset.go;
     el.onclick = () => goDay(d);
     el.onkeydown = e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); goDay(d); } };
@@ -887,6 +963,9 @@ async function withAnnounce(label, fn){
   const before = new Map(compute().days.map(x=>[x.d,x]));
   await fn();
   render();
+  announceDiff(before, label);
+}
+function announceDiff(before, label){
   if (!isAdmin()) return;
   const nm = ids => ids.map(id=>person(id)?.name).filter(Boolean).join(', ');
   const lines = [];
