@@ -305,22 +305,54 @@ function safeChange(plan, id, idx, present, st){
   const {runs, gaps} = spans(plan.map((row,i) => set.has(i) ? present : row.includes(id)));
   return runs.every(r => r.n <= capOf(st)) && gaps.every(g => g.n >= 2);
 }
-// דוח תקינות ללוח: 0 תקין, 1 טעון אישור (חריג אחד של יום בודד בבית), 2 פסול
+// דוח תקינות ללוח.
+// פסול (2): חוסר באיוש, שיבוץ למרות אילוץ, סתירה לקביעה ידנית, או רצף מעל התקרה המוחלטת.
+// טעון אישור (1): יום בודד בבית שנוצר רק מצורכי השיבוץ, או רצף מעל היעד (סבב + גמישות) ועד התקרה המוחלטת.
+// לגיטימי (מידע): יום בודד בבית בגלל אילוץ אישי או קביעה ידנית של אחראי.
+const hardCapOf = st => st.absoluteMax > 0 ? st.absoluteMax : st.onDays + (st.flex|0);
 function audit(R, cons = S.constraints, locks = S.locks){
-  const st = R.st, errors = [], exceptions = [], cover = [];
+  const st = R.st, invalid = [], exceptions = [], legit = [];
   const approved = cons.filter(c => c.status === 'approved');
-  const ownOff = (pid, i) => approved.some(c => c.pid === pid && c.from <= R.days[i].d && R.days[i].d <= c.to);
+  const ownOff = (pid, d) => approved.some(c => c.pid === pid && c.from <= d && d <= c.to);
+  const soft = st.onDays + (st.flex|0), hard = hardCapOf(st);
   S.people.forEach(p => {
     const {runs, gaps} = spans(R.days.map(x => x.staff.includes(p.id)));
-    runs.forEach(r => { if (r.n > capOf(st)) errors.push({kind:'רצף ארוך', who:p.name, d:R.days[r.start].d, n:r.n}); });
-    gaps.forEach(g => { if (g.n === 1 && !ownOff(p.id, g.start) && locks[R.days[g.start].d+'|'+p.id] !== 'out') exceptions.push({kind:'יום בודד בבית', who:p.name, d:R.days[g.start].d}); });
+    runs.forEach(r => { const d = R.days[r.start].d;
+      if (r.n > hard) invalid.push({kind:'רצף מעל התקרה המוחלטת', who:p.name, d, n:r.n});
+      else if (r.n > soft) exceptions.push({kind:'רצף מעל היעד', who:p.name, d, n:r.n}); });
+    gaps.forEach(g => { if (g.n !== 1) return; const d = R.days[g.start].d;
+      if (ownOff(p.id, d)) legit.push({kind:'יום בודד בבית בגלל אילוץ', who:p.name, d});
+      else if (locks[d+'|'+p.id] === 'out') legit.push({kind:'יום בודד בבית לפי קביעה ידנית', who:p.name, d});
+      else exceptions.push({kind:'יום בודד בבית בגלל השיבוץ', who:p.name, d}); });
   });
   R.days.forEach(x => {
-    x.alerts.filter(a => !a.startsWith('חילוף חריג')).forEach(a => cover.push({kind:a, d:x.d}));
-    S.people.forEach(p => { const l = locks[x.d+'|'+p.id]; if (l && (l === 'in') !== x.staff.includes(p.id)) errors.push({kind:'סתירה לקביעה ידנית', who:p.name, d:x.d}); });
+    x.alerts.filter(a => !a.startsWith('חילוף חריג')).forEach(a => invalid.push({kind: a.includes('למרות אילוץ') ? 'הפרת אילוץ' : 'חוסר באיוש', text:a, d:x.d}));
+    S.people.forEach(p => { const l = locks[x.d+'|'+p.id]; if (l && (l === 'in') !== x.staff.includes(p.id)) invalid.push({kind:'סתירה לקביעה ידנית', who:p.name, d:x.d}); });
   });
-  const status = (errors.length || cover.length || exceptions.length > 1) ? 2 : exceptions.length ? 1 : 0;
-  return {status, errors, exceptions, cover};
+  const status = invalid.length ? 2 : exceptions.length ? 1 : 0;
+  return {status, invalid, exceptions, legit, errors:invalid, cover:invalid.filter(e=>e.kind==='חוסר באיוש')};
+}
+function auditHtml(au){
+  const lbl = ['✓ תקין','⚠ טעון אישור','✕ פסול'][au.status];
+  const grp = (list, f) => { const m = {}; list.forEach(e => (m[e.kind] = m[e.kind] || []).push(e)); return Object.entries(m).map(([k,v]) => `<li><b>${esc(k)}</b> (${v.length}): ${esc(v.slice(0,4).map(f).join(' · '))}${v.length>4?' …':''}</li>`).join(''); };
+  const f = e => (e.who ? e.who+' ' : '') + short(e.d) + (e.n ? ` (${e.n} ימים)` : '') + (e.text && e.kind==='חוסר באיוש' ? ' '+e.text : '');
+  return `<div class="alert ${['good','warn',''][au.status]}"><b>בדיקת תקינות: ${lbl}</b>
+    ${au.invalid.length?`<div style="margin-top:6px">פוסל:</div><ul style="margin:4px 0">${grp(au.invalid,f)}</ul>`:''}
+    ${au.exceptions.length?`<div style="margin-top:6px">טעון אישור:</div><ul style="margin:4px 0">${grp(au.exceptions,f)}</ul>`:''}
+    ${au.legit.length?`<div class="muted" style="margin-top:6px">לגיטימי: ${au.legit.length} ימים בודדים בבית בגלל אילוץ אישי או קביעה ידנית.</div>`:''}</div>`;
+}
+// כל החלה של שינוי שמשפיע על הלוח (הגדרות, ייעול, חיזוי) עוברת בדיקת תקינות.
+// תקין: מוחל מיד. טעון אישור או פסול: מוצג הדוח, וההחלה דורשת סימון מפורש.
+function guardApply(nextSettings, extraLocks, label, applyFn){
+  const locks = {...S.locks, ...(extraLocks||{})}; Object.keys(locks).forEach(k => { if (locks[k] === '') delete locks[k]; });
+  const R = compute(normSettings(nextSettings), S.constraints, locks), au = audit(R, S.constraints, locks);
+  if (au.status === 0) return applyFn();
+  openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">${esc(label)}: ${au.status===2?'התוצאה פסולה':'נדרש אישור'}</h3>
+    ${auditHtml(au)}
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="gok" style="width:22px;min-height:22px"> ${au.status===2?'אני מבין שהשיבוץ פסול ומחיל אותו בכל זאת':'ראיתי את החריגים ואני מאשר'}</label>
+    <div class="row"><button class="${au.status===2?'bad':'pri'}" id="gy">החלה</button><button id="gn">ביטול</button></div></div>`);
+  document.getElementById('gn').onclick = () => dlg.close();
+  document.getElementById('gy').onclick = async () => { if (!document.getElementById('gok').checked) { document.getElementById('gok').focus(); return; } dlg.close(); await applyFn(); };
 }
 // מסביר חוסר: האם בכלל יש זמינים שיכולים למלא את התפקיד באותו יום
 function shortageOn(st, d, cons = S.constraints, locks = S.locks){
@@ -339,7 +371,7 @@ function resolveSettings(st, cons = S.constraints, locks = S.locks){
   for (let per = Math.max(1, st.onDays - Math.max(1,flex)); per <= st.onDays + Math.max(1,flex); per++)
     for (let f = 1; f <= per; f++) opts.push({...st, swapMode:'periodic', period:per, firstLen:f});
   let best = null;
-  opts.forEach(o => { const m = metricsRaw(o, cons, locks); const au = audit(m.R, cons, locks); const sc = au.status*10000 + (au.errors.length + au.exceptions.length)*300 + m.alerts*100 + m.dev*8 + m.trips*0.6 + Math.max(0, m.maxStint - st.onDays)*6 + Math.max(0, m.maxStint - st.onDays - flex)*20;
+  opts.forEach(o => { const m = metricsRaw(o, cons, locks); const au = audit(m.R, cons, locks); const sc = au.status*10000 + au.invalid.length*400 + au.exceptions.length*300 + au.legit.length*20 + m.alerts*100 + m.dev*8 + m.trips*0.6 + Math.max(0, m.maxStint - st.onDays)*6 + Math.max(0, m.maxStint - st.onDays - flex)*20;
     if (!best || sc < best.sc) best = {sc, o}; });
   AUTO.key = key; AUTO.st = {...best.o, autoPicked:true};
   return AUTO.st;
@@ -422,7 +454,11 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     if (!idx.length) return;
     const fits = (y, i) => { if (plan[i].includes(y) || off(y, dates[i]) || lock(dates[i], y) === 'out') return false;
       const without = plan[i].filter(x=>x!==c.pid); return maxOK(st, without, y) && deficit([...without, y]) <= deficit(plan[i]); };
-    const pick2 = list => P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i)) && safeChange(plan, y, list, true, st)).sort((a,b)=>wk[a]-wk[b])[0];
+    // ראש בראש: בודקים את שני הצדדים. המחליף לא עובר את התקרה ולא נשאר יום בודד בבית,
+    // ולמי שיוצא לא נוצר יום בודד בבית שאינו חלק מהאילוץ שלו
+    const absentOk = list => { const set = new Set(list); const {gaps} = spans(plan.map((row,i) => set.has(i) ? false : row.includes(c.pid)));
+      return gaps.every(g => g.n >= 2 || off(c.pid, dates[g.start])); };
+    const pick2 = list => absentOk(list) ? P.map(p=>p.id).filter(y => y !== c.pid && list.every(i => fits(y,i)) && safeChange(plan, y, list, true, st)).sort((a,b)=>wk[a]-wk[b])[0] : undefined;
     const whole = pick2(idx);
     idx.forEach(i => {
       const y = whole || pick2([i]);
@@ -495,6 +531,20 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
       if (!moved) break;
     }
   }
+
+  // שלב 5: יום בודד בבית בגלל אילוץ אישי הוא לגיטימי, אבל אם אפשר להרחיב את היציאה ליומיים בלי לפגוע בשום כלל, מרחיבים
+  P.forEach(p => {
+    const {gaps} = spans(plan.map(row => row.includes(p.id)));
+    gaps.filter(g => g.n === 1 && off(p.id, dates[g.start])).forEach(g => {
+      for (const k of [g.start + 1, g.start - 1]) {
+        if (k < 0 || k >= dates.length || !plan[k].includes(p.id) || lock(dates[k], p.id) === 'in') continue;
+        const nx = plan[k].filter(z => z !== p.id);
+        const y = P.map(q=>q.id).filter(y => y !== p.id && !plan[k].includes(y) && !off(y, dates[k]) && lock(dates[k], y) !== 'out'
+          && maxOK(st, nx, y) && deficit([...nx, y]) <= deficit(plan[k]) && safeChange(plan, y, [k], true, st)).sort((a,b)=>wk[a]-wk[b])[0];
+        if (y) { plan[k] = [...nx, y]; subs.add(y+'|'+k); wk[y]++; wk[p.id]--; break; }
+      }
+    });
+  });
 
   const out = [];
   let maxStint = 0; const run = {};
@@ -1049,11 +1099,7 @@ function renderForecast(){
       <div class="cmp">${cmp('חוסרים',b.alerts,m.alerts)}${cmp('סטיית הוגנות',b.dev,m.dev,x=>'±'+x.toFixed(1))}${cmp('נסיעות',b.trips,m.trips)}${cmp('רצף ארוך',b.maxStint,m.maxStint,x=>x+' ימים')}</div>
       ${capacity < FC.min ? `<div class="alert">עם ${N} אנשים ותבנית ${FC.onDays}/${FC.minRest}, יש בממוצע רק ${capacity.toFixed(1)} אנשים זמינים ביום, פחות מהמינימום (${FC.min}). צריך יותר ימי עבודה, פחות ימי בית או מינימום נמוך יותר.</div>`
         : `<div class="alert good">התבנית אפשרית: בממוצע ${capacity.toFixed(1)} זמינים ביום מול ${FC.min} נדרשים.</div>`}
-      ${(() => { const au = audit(m.R, S.constraints, locks); const lbl = ['✓ תקין','⚠ טעון אישור','✕ פסול'][au.status];
-        return `<div class="alert ${['good','warn',''][au.status]}"><b>בדיקת תקינות: ${lbl}</b>
-          ${au.cover.length?`<br>חוסר בכיסוי: ${au.cover.length} (${esc([...new Set(au.cover.map(c=>c.kind))].slice(0,3).join(' · '))})`:''}
-          ${au.errors.length?`<br>חריגות: ${esc(au.errors.slice(0,3).map(e=>e.kind+' '+(e.who||'')+(e.n?' '+e.n+' ימים':'')).join(' · '))}`:''}
-          ${au.exceptions.length?`<br>מנוחה: ${esc(au.exceptions.slice(0,4).map(e=>e.who+' '+short(e.d)).join(', '))} (יום בודד בבית)`:''}</div>`; })()}
+      ${auditHtml(audit(m.R, S.constraints, locks))}
       ${nLocks?`<p class="muted">${nLocks} שינויים ידניים בחיזוי. <button type="button" id="fclr">ניקוי</button></p>`:''}
       <div class="row"><button class="pri" id="fapply">החלה על הלוח האמיתי</button><button id="freset">חזרה להגדרות הנוכחיות</button></div>
     </div>
@@ -1074,26 +1120,16 @@ function renderForecast(){
   document.getElementById('freset').onclick = () => { FC = null; fcDay = null; renderForecast(); };
   if (fcDay) bindDayDetail(fcDay, map, fcCtx(), renderForecast);
   document.getElementById('fapply').onclick = () => {
-    const au = audit(m.R, S.constraints, locks);
-    openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:22px">להחיל את החיזוי?</h3><p>${esc(sumLabel(rs))}, ${FC.minRest} ימי בית לפחות, מינימום ${FC.min} ביום.</p>
-      ${au.status===2?'<div class="alert"><b>התוצאה פסולה</b> (חוסר בכיסוי או חריגה). אפשר להחיל רק אחרי אישור מפורש שלך.</div>':au.status===1?'<div class="alert warn">יש חריג אחד (יום בודד בבית). ההחלה דורשת אישור.</div>':''}
-      ${au.status?'<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fok" style="width:22px;min-height:22px"> ראיתי את הבעיות ואני מאשר להחיל בכל זאת</label>':''}
-      ${nLocks?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fal" checked style="width:22px;min-height:22px"> להחיל גם את ${nLocks} השינויים הידניים</label>`:''}
-      <div class="row"><button class="pri" id="fy">החלה</button><button id="fn">ביטול</button></div></div>`);
-    document.getElementById('fn').onclick = () => dlg.close();
-    document.getElementById('fy').onclick = async () => {
-      if (au.status && !document.getElementById('fok')?.checked) { document.getElementById('fok')?.focus(); return; }
-      const withLocks = document.getElementById('fal')?.checked;
-      dlg.close();
-      const next = {...S.settings, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
-      const lk = {...FC.locks};
+    const next = {...S.settings, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
+    const lk = {...FC.locks};
+    guardApply(next, lk, 'החלת החיזוי', async () => {
       location.hash = 'board';
       await withAnnounce('שינוי בסבב', async () => {
         await act('set_settings', {settings:next}, () => { S.settings = next; });
-        if (withLocks) for (const [k, v] of Object.entries(lk)) { const [d, pid] = k.split('|'); await act('lock_range', {pid, from:d, to:d, mode:v}, () => { if (v) S.locks[k] = v; else delete S.locks[k]; }); }
+        for (const [k, v] of Object.entries(lk)) { const [d, pid] = k.split('|'); await act('lock_range', {pid, from:d, to:d, mode:v}, () => { if (v) S.locks[k] = v; else delete S.locks[k]; }); }
       });
       FC = null; fcDay = null;
-    };
+    });
   };
 }
 function fcCtx(){
@@ -1133,8 +1169,8 @@ function renderOptimize(){
   app.querySelectorAll('[data-apply]').forEach(btn => btn.onclick = async () => {
     const o = s.opts[+btn.dataset.apply];
     const next = {...S.settings, onDays:o.s.st.onDays, swapMode:o.s.st.swapMode, swapDays:o.s.st.swapDays, period:o.s.st.period, firstLen:o.s.st.firstLen};
-    location.hash = 'board';
-    await withAnnounce('שינוי בסבב', () => act('set_settings', {settings:next}, () => { S.settings = next; }));
+    guardApply(next, null, 'החלת הצעת ייעול', async () => { location.hash = 'board';
+      await withAnnounce('שינוי בסבב', () => act('set_settings', {settings:next}, () => { S.settings = next; })); });
   });
   app.querySelectorAll('[data-prev]').forEach(btn => btn.onclick = () => {
     const o = s.opts[+btn.dataset.prev];
@@ -1576,7 +1612,8 @@ function renderSettings(){
   const persist = next => act('set_settings', {settings:next}, () => { S.settings = next; });
   document.getElementById('hadd').onclick = async () => { const n = read(); n.hummers.push({name:'האמר '+(n.hummers.length+1), needs:[['מפקד'],['נהג','נהג מבצעי']]}); await persist(n); renderSettings(); };
   app.querySelectorAll('[data-hd]').forEach(b => b.onclick = async () => { const n = read(); n.hummers.splice(+b.dataset.hd,1); await persist(n); renderSettings(); });
-  document.getElementById('sf').onsubmit = async e => { e.preventDefault(); const n = read(); location.hash='board'; await withAnnounce('שינוי בהגדרות השיבוץ', () => persist(n)); };
+  document.getElementById('sf').onsubmit = e => { e.preventDefault(); const n = read();
+    guardApply(n, null, 'שמירת ההגדרות', async () => { location.hash='board'; await withAnnounce('שינוי בהגדרות השיבוץ', () => persist(n)); }); };
   document.getElementById('reset')?.addEventListener('click', () => { const u = S.user; S = sample(); S.user = u; save(); sugCache = null; render(); });
 }
 
