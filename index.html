@@ -255,10 +255,14 @@ function toast(msg){
 }
 
 // ===== מנוע השיבוץ =====
+// כל אחד הוא לוחם כברירת מחדל. שאר ההסמכות הן תוספות
+const BASE = 'לוחם';
+const extraRoles = p => (p?.roles||[]).filter(r => r !== BASE);
+const allRolesOf = pid => [...new Set([...(person(pid)?.roles||[]), BASE])];
 // מי יכול למלא איזה תפקיד: התפקיד שלו, או תפקיד שמוגדר בהגדרות "יכול למלא גם".
 function makeCovers(st){
-  const m = {}; (st.cover||[]).forEach(c => m[c.role] = c.covers||[]);
-  return (pid, r) => { const rs = person(pid)?.roles||[]; return rs.includes(r) || rs.some(x => (m[x]||[]).includes(r)); };
+  const m = {}; (st.cover||[]).forEach(c => { if (c.role !== BASE) m[c.role] = c.covers||[]; }); // לוחם הוא בסיס לכולם ולא מעניק הסמכות
+  return (pid, r) => { const rs = allRolesOf(pid); return rs.includes(r) || rs.some(x => (m[x]||[]).includes(r)); };
 }
 const slotList = st => st.roles.flatMap(r => Array(Math.max(0, r.count|0)).fill(r.name));
 // שיבוץ אנשים לתקנים (כל אדם ממלא תקן אחד בלבד)
@@ -558,9 +562,9 @@ let filterInit = '';
 // ברירת מחדל: כל אחד רואה קודם את הלוח של עצמו
 function initMyFilter(){ if (S.user && filterInit !== S.user) { F.people = new Set([S.user]); F.roles.clear(); F.from = F.to = ''; F.onlyDays = true; filterInit = S.user; } }
 const fActive = () => F.people.size > 0 || F.roles.size > 0;
-const match = id => F.people.has(id) || (F.roles.size > 0 && (person(id)?.roles||[]).some(r=>F.roles.has(r)));
+const match = id => F.people.has(id) || (F.roles.size > 0 && allRolesOf(id).some(r=>F.roles.has(r)));
 const inRange = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
-const allRoles = () => [...new Set([...S.settings.roles.map(r=>r.name), ...S.people.flatMap(p=>p.roles)])];
+const allRoles = () => [...new Set([...S.settings.roles.map(r=>r.name), ...S.people.flatMap(p=>p.roles), BASE])];
 function filterPanel(){
   const n = F.people.size + F.roles.size + (F.from||F.to?1:0);
   return `<details class="fbox" ${fOpen?'open':''} id="fbox"><summary>סינון${n?` <span class="badge" style="background:var(--yel);color:var(--onyel)">${n}</span>`:''}</summary>
@@ -744,7 +748,7 @@ function dayCard(x, pend){
 }
 function chip(id, x){
   const p = person(id); if (!p) return '';
-  return `<span class="chip ${x.entered.includes(id)?'in':''} ${S.locks[x.d+'|'+id]?'lock':''} ${match(id)?'hl':''}">${esc(p.name)}${p.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}${(x.subs||[]).includes(id)?'<i>מחליף</i>':''}</span>`;
+  return `<span class="chip ${x.entered.includes(id)?'in':''} ${S.locks[x.d+'|'+id]?'lock':''} ${match(id)?'hl':''}">${esc(p.name)}${extraRoles(p).length?`<i>${esc(extraRoles(p).join('/'))}</i>`:''}${(x.subs||[]).includes(id)?'<i>מחליף</i>':''}</span>`;
 }
 
 // ===== תצוגת יום: עריכה מהירה והאמרים (משותף ללוח ולחיזוי) =====
@@ -771,7 +775,7 @@ function dayDetail(d, map, ctx){
       ${ctx.editable?'<p class="muted">לחיצה על "הוצאה" ליד מי שבעבודה, או על שם של מי שבבית, משנה את השיבוץ ליום אחד או לטווח ימים.</p>':''}
     </div>
     <div class="card"><h3>בעבודה (${x.staff.length})</h3><div class="plist">${x.staff.map(id=>{ const p = person(id); const leaving = tomorrow && !tomorrow.staff.includes(id); const lk = ctx.locks[d+'|'+id];
-      return `<div class="prow ${match(id)?'hl':''}"><span><b>${esc(p.name)}</b> ${p.roles.length?`<span class="muted">${esc(p.roles.join(', '))}</span>`:''}<br><span class="muted">${x.entered.includes(id)?'נכנס היום ':''}${leaving?'יוצא מחר ':''}${(x.subs||[]).includes(id)?'מחליף ':''}${lk?'· קבוע ידנית':''}</span></span>
+      return `<div class="prow ${match(id)?'hl':''}"><span><b>${esc(p.name)}</b> ${extraRoles(p).length?`<span class="muted">${esc(extraRoles(p).join(', '))}</span>`:''}<br><span class="muted">${x.entered.includes(id)?'נכנס היום ':''}${leaving?'יוצא מחר ':''}${(x.subs||[]).includes(id)?'מחליף ':''}${lk?'· קבוע ידנית':''}</span></span>
         ${ctx.editable?`<span class="row">${lk?`<button data-qc="${id}">ביטול קביעה</button>`:''}<button data-qo="${id}">הוצאה</button></span>`:''}</div>`; }).join('')}</div></div>
     <div class="card"><h3>בבית (${home.length})</h3><div class="chips">${home.map(p=>{ const c = appr.find(a=>a.pid===p.id); const lk = ctx.locks[d+'|'+p.id];
       return ctx.editable ? `<button type="button" class="tagb ${match(p.id)?'on':''}" data-qi="${p.id}">${esc(p.name)}${c?' · אילוץ':''}${lk==='out'?' · הוצא ידנית':''}</button>`
@@ -816,10 +820,10 @@ function bindDayDetail(d, map, ctx, redraw){
 // ===== מצב עריכה: הסרה והוספה בלחיצה אחת =====
 function edChip(id, x){
   const p = person(id); const lk = S.locks[x.d+'|'+id];
-  return `<span class="echip ${x.entered.includes(id)?'in':''} ${lk==='in'?'lock':''}">${esc(p?.name)}${p?.roles.length?`<i>${esc(p.roles.join('/'))}</i>`:''}<button type="button" class="ex" data-rm="${id}" data-d="${x.d}" aria-label="הסרת ${esc(p?.name)} מ${dname(x.d)}">✕</button></span>`;
+  return `<span class="echip ${x.entered.includes(id)?'in':''} ${lk==='in'?'lock':''}">${esc(p?.name)}${extraRoles(p).length?`<i>${esc(extraRoles(p).join('/'))}</i>`:''}<button type="button" class="ex" data-rm="${id}" data-d="${x.d}" aria-label="הסרת ${esc(p?.name)} מ${dname(x.d)}">✕</button></span>`;
 }
 function poolBtns(ids, attrs){
-  return ids.map(id => { const p = person(id); return `<button type="button" class="padd" ${attrs(id)}>+ ${esc(p.name)}${p.roles.length?` <i>${esc(p.roles.join('/'))}</i>`:''}</button>`; }).join('') || '<span class="muted">כולם כבר בעבודה</span>';
+  return ids.map(id => { const p = person(id); return `<button type="button" class="padd" ${attrs(id)}>+ ${esc(p.name)}${extraRoles(p).length?` <i>${esc(extraRoles(p).join('/'))}</i>`:''}</button>`; }).join('') || '<span class="muted">כולם כבר בעבודה</span>';
 }
 function editDay(d, map){
   const x = map.get(d); if (!x) return `<div class="card"><p class="muted">היום הזה מחוץ לתקופת השיבוץ.</p></div>`;
@@ -846,7 +850,7 @@ function editWeek(from, map){
         <button type="button" class="padd" data-plus="${d}" style="justify-self:start">+ הוספה ליום</button>
         ${x.alerts.filter(a=>!a.startsWith('חילוף חריג')).map(a=>`<div class="out" style="color:var(--badtx)">${esc(a)}</div>`).join('')}</div>`; }).join('')}</div></div>
     <div class="card editc" style="margin-top:12px"><h3>הוספה לכל השבוע <span class="muted">(${short(days[0])}–${short(days[days.length-1])}) לחיצה מכניסה לכל הימים שהוא עוד לא בהם</span></h3>
-      <div class="chips">${pool.map(id=>{ const p = person(id), n = cnt(id); return `<button type="button" class="padd" data-addw="${id}">+ ${esc(p.name)}${p.roles.length?` <i>${esc(p.roles.join('/'))}</i>`:''}${n?` <i>כבר ${n} ימים</i>`:''}</button>`; }).join('')}</div></div>`;
+      <div class="chips">${pool.map(id=>{ const p = person(id), n = cnt(id); return `<button type="button" class="padd" data-addw="${id}">+ ${esc(p.name)}${extraRoles(p).length?` <i>${esc(extraRoles(p).join('/'))}</i>`:''}${n?` <i>כבר ${n} ימים</i>`:''}</button>`; }).join('')}</div></div>`;
 }
 function bindEdit(map){
   const go = async (pid, dates, mode) => {
@@ -1315,7 +1319,7 @@ let pQuery = '';
 const pRoles = new Set();
 function renderPeople(){
   const roles = allRoles();
-  const shownP = S.people.filter(p => (!pQuery || p.name.includes(pQuery)) && (!pRoles.size || p.roles.some(r=>pRoles.has(r))));
+  const shownP = S.people.filter(p => (!pQuery || p.name.includes(pQuery)) && (!pRoles.size || allRolesOf(p.id).some(r=>pRoles.has(r))));
   const meP = me();
   app.innerHTML = `<h2 style="font-size:32px;margin-bottom:14px">אנשים והרשאות</h2>
   <div class="cols" style="margin-bottom:16px">
@@ -1339,7 +1343,7 @@ function renderPeople(){
   <div class="scroll"><table><thead><tr><th>שם</th><th>קוד</th><th></th>${roles.map(r=>`<th>${esc(r)}</th>`).join('')}<th>אחראי</th><th>רואה הוגנות</th>${ONLINE?'<th>טלגרם</th>':''}<th></th></tr></thead><tbody>
   ${shownP.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.code||'')}</td>
     <td><div class="row"><button data-copy="${p.id}">העתקה</button><button data-reset="${p.id}" title="קוד חדש">קוד חדש</button></div></td>
-    ${roles.map(r=>`<td><input type="checkbox" style="width:22px;min-height:22px" data-role="${esc(r)}" data-p="${p.id}" ${p.roles.includes(r)?'checked':''} aria-label="${esc(r)}"></td>`).join('')}
+    ${roles.map(r=> r===BASE ? `<td><span class="muted" title="כולם לוחמים כברירת מחדל">✓ תמיד</span></td>` : `<td><input type="checkbox" style="width:22px;min-height:22px" data-role="${esc(r)}" data-p="${p.id}" ${p.roles.includes(r)?'checked':''} aria-label="${esc(r)}"></td>`).join('')}
     <td>${p.name===S.main?'<b style="color:var(--yel)">ראשי</b>':`<input type="checkbox" style="width:22px;min-height:22px" data-adm="${p.id}" ${p.admin?'checked':''} aria-label="אחראי">`}</td>
     <td>${(p.admin||p.name===S.main)?'<span class="muted">כן</span>':`<input type="checkbox" style="width:22px;min-height:22px" data-fair="${p.id}" ${p.fair?'checked':''} aria-label="רואה הוגנות">`}</td>
     ${ONLINE?`<td>${(p.admin||p.name===S.main)?(p.tg?`<div class="row">✓<button data-tgoff="${p.id}">ניתוק</button></div>`:`<button data-tgl="${p.id}">קישור חיבור</button>`):(p.tg?`<button data-tgoff="${p.id}">ניתוק</button>`:'')}</td>`:''}
@@ -1425,12 +1429,13 @@ function renderSettings(){
       <div id="m-auto"><p class="muted">המערכת בודקת ימים קבועים ומחזורים שונים (כולל סבב ראשון קצר או ארוך יותר) ובוחרת את מה שנותן הכי פחות חוסרים, הכי הוגן והכי מעט נסיעות.${auto?`<br><b style="color:var(--yel)">נבחר כרגע: ${esc(sumLabel(auto))}</b>`:''}</p></div>
     </div>
     <div class="card"><h3>תפקידים נדרשים בכל יום</h3>
-      <p class="muted">מינימום ומקסימום לכל תפקיד (0 במקסימום = ללא הגבלה). תפקיד חדש שמוסיפים לעובד מופיע כאן אוטומטית.</p>
+      <p class="muted">מינימום ומקסימום לכל תפקיד (0 במקסימום = ללא הגבלה). תפקיד חדש שמוסיפים לעובד מופיע כאן אוטומטית. כולם לוחמים כברירת מחדל, אז "לוחם" כאן = כמה אנשים נוספים צריך מעבר לבעלי ההסמכות.</p>
       <div style="display:grid;gap:6px">${roles.map((r,i)=>{ const q = rq(r); return `<div class="row"><b style="flex:2">${esc(r)}</b><label style="flex:1">מינ׳<input type="number" min="0" data-rc="${i}" value="${q.count|0}"></label><label style="flex:1">מקס׳<input type="number" min="0" data-rm="${i}" value="${q.max|0}"></label></div>`; }).join('')}</div>
     </div>
     <div class="card"><h3>מי יכול למלא גם תפקיד אחר</h3>
       <p class="muted">הכיוון חשוב: בשורה של <b>מפקד</b> כותבים <b>לוחם</b> = מפקד יכול לשמש כלוחם. לא להפך: אם בשורה של לוחם כותבים מפקד, המערכת תשבץ לוחמים כמפקדים.</p>
-      <div style="display:grid;gap:6px">${roles.map((r,i)=>`<label>מי שהוא <b style="color:var(--ink)">${esc(r)}</b> יכול לשמש גם בתור:<input data-cv="${i}" value="${esc(cv(r))}" placeholder="ריק = רק ${esc(r)}"></label>`).join('')}</div>
+      <div style="display:grid;gap:6px">${roles.map((r,i)=> r===BASE ? `<input type="hidden" data-cv="${i}" value="">` : `<label>מי שהוא <b style="color:var(--ink)">${esc(r)}</b> יכול לשמש גם בתור:<input data-cv="${i}" value="${esc(cv(r))}" placeholder="ריק = רק ${esc(r)} (ותמיד גם לוחם)"></label>`).join('')}</div>
+      <p class="muted">כולם לוחמים, אז אין צורך לכתוב "לוחם" באף שורה.</p>
     </div>
     <div class="card"><h3>האמרים</h3>
       <p class="muted">לכל האמר: מה חובה שיהיה בו. מפרידים בפסיק, וחלופות עם לוכסן. לדוגמה: <b>מפקד, נהג/נהג מבצעי, חובש</b>. שאר האנשים מתחלקים באקראי.</p>
