@@ -270,12 +270,17 @@ async function call(action, payload = {}){
   }
   return j;
 }
+let planErr = false;
 async function refresh(){
   const j = await call('state');
   const k = JSON.stringify([j.people, j.constraints, j.locks, j.settings]);
   if (k !== lastKey) { sugCache = null; lastKey = k; }
   S = {...S, people:j.people, constraints:j.constraints, locks:j.locks, settings:normSettings(j.settings), user:j.me, main:j.main};
-  try { const pj = await callPlanner('plan_get'); const pk = JSON.stringify(pj.plan); if (pk !== JSON.stringify(S.plan||null)) sugCache = null; S.plan = pj.plan; S.wishes = (await callPlanner('wish_list')).wishes; } catch(e) { /* בלי תכנית: הלוח מחושב כרגיל */ }
+  let pj = null;
+  for (let k = 0; k < 2 && !pj; k++) { try { pj = await callPlanner('plan_get'); } catch(e) { /* ניסיון נוסף */ } }
+  planErr = !pj; // התכנית לא נטענה: מוצגת אזהרה, כי הלוח שמחושב בלעדיה עלול להיות שונה
+  if (pj) { if (JSON.stringify(pj.plan) !== JSON.stringify(S.plan||null)) sugCache = null; S.plan = pj.plan; }
+  try { S.wishes = (await callPlanner('wish_list')).wishes; } catch(e) { /* רשימת הבקשות תיטען ברענון הבא */ }
 }
 const PLAN_URL = API_URL ? API_URL.replace(/\/api$/, '/planner') : '';
 async function callPlanner(action, payload = {}){
@@ -920,7 +925,7 @@ function render(){
   view = ['board','fair','requests','optimize','forecast','people','settings'].includes(h) ? h : 'board';
   if (!isAdmin() && ['people','settings','optimize','forecast'].includes(view)) view = 'board';
   if (view === 'fair' && !isAdmin() && !me()?.fair) view = 'board';
-  header(); previewBanner();
+  header(); previewBanner(); planNote();
   if (!me()) return renderLogin();
   ({board:renderBoard, forecast:renderForecast, fair:renderFair, requests:renderRequests, optimize:renderOptimize, people:renderPeople, settings:renderSettings})[view]();
 }
@@ -928,6 +933,14 @@ function render(){
 function previewBanner(){
   if (!PREVIEW || document.getElementById('pvb')) return;
   document.body.insertAdjacentHTML('afterbegin', '<div id="pvb" style="background:#b45309;color:#fff;text-align:center;padding:6px 10px;font-weight:700">תצוגה מקדימה לבדיקת קבלה: מחוברת לנתונים החיים, ושינויים חסומים</div>');
+}
+// הודעה מעל המסך: תכנית שלא נטענה, או מסך שבו שינויי סבב לא יזיזו את הלוח כי הוא מבוסס על תכנית שמורה
+function planNote(){
+  document.getElementById('plnote')?.remove();
+  if (!me()) return;
+  const t = planErr ? '<b>התכנית השמורה לא נטענה.</b> הלוח שמוצג עלול להיות שונה מהלוח בפועל. יש לרענן את הדף.'
+    : S.plan && isAdmin() && ['settings','optimize','forecast'].includes(view) ? `<b>הלוח מבוסס על ${S.plan.summary?.snapshot ? 'הסידור שהיה בתוקף לפני גרסה 1' : 'תכנית מאושרת'}.</b> שינוי של אורך סבב או מועדי חילוף לא יזיז אותו. כדי להחליף סידור: "חלופות מהמנוע המתמטי" במסך החיזוי. ביטול התכנית שם מחזיר לחישוב הרגיל.` : '';
+  if (t) app.insertAdjacentHTML('beforebegin', `<div id="plnote" class="alert ${planErr?'':'warn'}" style="margin:12px 16px 0">${t}</div>`);
 }
 function renderLogin(){
   app.innerHTML = `
@@ -1449,8 +1462,8 @@ function svBoard(alt){
 function solverHtml(){
   const dr = svDraft(), j = SV.job, nm = id => esc(person(id)?.name || '?');
   const head = `<div class="card" style="margin-bottom:16px"><h3>חלופות מהמנוע המתמטי</h3>
-    <p class="muted">המנוע בודק את כל התקופה בבת אחת, כולל אילוצים עתידיים ובעלי תפקידים. החישוב לוקח כמה דקות, ואפשר להמשיך לעבוד בינתיים. ${S.plan ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
-    ${S.plan && audit(compute()).status === 2 ? '<div class="alert" style="margin-bottom:8px"><b>הלוח כבר לא תקין מאז שהתכנית נשמרה</b> (למשל בגלל אילוץ חדש שאין לו מחליף לפי הכללים). מומלץ לחפש חלופות מחדש. ימים שעברו לא ישתנו.</div>' : ''}
+    <p class="muted">המנוע בודק את כל התקופה בבת אחת, כולל אילוצים עתידיים ובעלי תפקידים. החישוב לוקח כמה דקות, ואפשר להמשיך לעבוד בינתיים. ${S.plan && !S.plan.summary?.snapshot ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
+    ${S.plan && audit(compute()).status === 2 ? '<div class="alert" style="margin-bottom:8px"><b>הלוח הנוכחי לא תקין לפי הכללים</b> (למשל בגלל אילוץ חדש שאין לו מחליף). מומלץ לחפש חלופות מחדש. ימים שעברו לא ישתנו.</div>' : ''}
     <div class="row" style="flex-wrap:wrap;gap:10px">
       <label>אנשים ביום<input type="number" id="svmin" min="1" max="60" value="${dr.min}" style="width:80px"></label>
       <label>מסגרת<input type="number" id="svon" min="1" max="9" value="${dr.onDays}" style="width:70px"></label>
@@ -1471,10 +1484,12 @@ function solverHtml(){
   const row = (lbl, f) => `<tr><th>${lbl}</th>${boards.map(x => `<td>${f(x)}</td>`).join('')}</tr>`;
   const sel = boards.find(x => x.k === SV.sel) || boards[0];
   const open = (sel.a.shortages || []).filter(g => !SV.fill[g.date]);
-  const au = sel.b.q.au, canSave = isAdmin() && !j.changed && !open.length && au.status < 2;
+  const pastDiff = sel.a.days.some(x => x.d < today() && [...x.staff].sort().join() !== [...(cur.days.find(y => y.d === x.d)?.staff || [])].sort().join());
+  const stale = j.changed || pastDiff;
+  const au = sel.b.q.au, canSave = isAdmin() && !stale && !open.length && au.status < 2;
   return head + `
-    ${j.changed ? '<div class="alert" style="margin-top:8px"><b>הנתונים השתנו מאז החישוב</b> (אילוצים, אנשים או הגדרות). צריך לחשב מחדש לפני שמירה.</div>' : ''}
-    ${(res.frames||[]).length > 1 ? `<p class="muted" style="margin-top:8px">מסגרות שנבדקו: ${res.frames.map(f => `${f.frame} ימים: ${f.metrics ? `${f.metrics.changeDates} מועדי חילוף, ${f.metrics.entries} כניסות, פער ${f.metrics.peerGap ?? '—'}` : 'לא נמצא לוח מלא'}`).join(' · ')}. נבחרה מסגרת ${res.frame}.</p>` : ''}
+    ${stale ? '<div class="alert" style="margin-top:8px"><b>הנתונים השתנו מאז החישוב</b> (אילוצים, אנשים או הגדרות). צריך לחשב מחדש לפני שמירה.</div>' : ''}
+    ${(res.frames||[]).length > 1 ? `<p class="muted" style="margin-top:8px">מסגרות שנבדקו: ${res.frames.map(f => f.frame === res.frame && res.full ? {...f, metrics:res.full.metrics} : f).map(f => `${f.frame} ימים: ${f.metrics ? `${f.metrics.changeDates} מועדי חילוף, ${f.metrics.entries} כניסות, פער ${f.metrics.peerGap ?? '—'}` : 'לא נמצא לוח מלא'}`).join(' · ')}. נבחרה מסגרת ${res.frame}.</p>` : ''}
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th>${boards.map(x => `<th>${x.lbl}</th>`).join('')}</tr></thead><tbody>
     ${row('בדיקת התקינות של האתר', x => ['✓ תקין','⚠ טעון אישור','✕ פסול'][x.b.q.status] + (x.a.shortages?.length ? ` (${x.a.shortages.length} ימי חוסר)` : ''))}
     ${row('מסגרת', x => `${x.a.period} ימים`)}
@@ -1509,13 +1524,15 @@ function solverHtml(){
       ${au.status === 1 ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svok"> ראיתי את החריגים ואני מאשר</label>' : ''}
       ${dr.min !== S.settings.min ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svsetmin" checked> לעדכן גם בהגדרות ל-${dr.min} אנשים ביום</label>` : ''}
       <button class="pri" id="svsave" ${canSave ? '' : 'disabled'}>שמירה כתכנית מאושרת</button></div>
-      ${!canSave ? `<p class="muted">${j.changed ? 'צריך לחשב מחדש.' : open.length ? 'צריך להשלים קודם את כל ימי החוסר.' : au.status === 2 ? 'החלופה פסולה לפי בדיקת התקינות.' : ''}</p>` : ''}` : ''}
+      ${!canSave ? `<p class="muted">${stale ? 'צריך לחשב מחדש.' : open.length ? 'צריך להשלים קודם את כל ימי החוסר.' : au.status === 2 ? 'החלופה פסולה לפי בדיקת התקינות.' : ''}</p>` : ''}` : ''}
   </div>`;
 }
 function svPoll(){
   clearTimeout(SV.poll);
   SV.poll = setTimeout(async () => {
-    try { const dr = svDraft(); const r = await callPlanner('job_status', svPayload(dr)); SV.job = r.job; SV.err = ''; } catch(e) { SV.err = e.message; }
+    try { const dr = svDraft(); const r = await callPlanner('job_status', svPayload(dr)); SV.job = r.job; SV.err = '';
+      const q = r.job?.status === 'done' && r.job.result?.request; // ההגדרות שהחישוב רץ איתן, גם אחרי רענון הדף
+      if (q && SV.reqFor !== r.job.id) { SV.reqFor = r.job.id; Object.assign(dr, {min:q.draft.min, onDays:q.draft.onDays, frames:q.options.frames, full:q.options.minimumFullDays, changes:q.options.maxChangeDates}); } } catch(e) { SV.err = e.message; }
     if (location.hash === '#forecast') renderForecast();
     if (SV.job && ['queued','running'].includes(SV.job.status)) svPoll();
   }, SV.job && ['queued','running'].includes(SV.job.status) ? 10000 : 0);
