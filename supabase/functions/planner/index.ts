@@ -162,6 +162,15 @@ async function handle(b: any) {
       const { data } = await db.from("plans").select("created_at, settings, rows, summary").eq("active", true).maybeSingle();
       return { plan: data ?? null };
     }
+    case "check": {
+      // בדיקת חיבור בלבד: כן/לא, בלי פרטים
+      let github = 0;
+      if (GH_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(GH_REPO)) {
+        const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/solve.yml`, { headers: { authorization: `Bearer ${GH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "shifts-planner" } });
+        github = r.status;
+      }
+      return { token: !!GH_TOKEN, repo: !!GH_REPO, github };
+    }
     case "plan_clear": {
       await admin(b.token);
       await db.from("plans").update({ active: false }).eq("active", true);
