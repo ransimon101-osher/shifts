@@ -48,10 +48,10 @@ async function isLive() {
 
 async function who(token: unknown) {
   if (!isUuid(token)) fail("צריך להתחבר", true);
-  const { data } = await db.from("sessions").select("person_id, people(*)").eq("token", token).maybeSingle();
+  const { data } = await db.from("sessions").select("person_id, preview, people(*)").eq("token", token).maybeSingle();
   const p: any = data?.people;
   if (!p) fail("פג תוקף החיבור, יש להתחבר מחדש", true);
-  return p;
+  return { ...p, _preview: !!data?.preview };
 }
 const needAdmin = (p: any) => { if (!adminOf(p)) fail("רק אחראי שיבוץ יכול לעשות את זה"); };
 
@@ -102,12 +102,14 @@ async function handle(b: any) {
     }
     await db.from("people").update({ fails: 0, locked_until: null }).eq("id", p.id);
     const token = crypto.randomUUID();
-    await db.from("sessions").insert({ token, person_id: p.id });
+    // חיבור מתצוגה מקדימה לבדיקת קבלה: קריאה בלבד, נאכף כאן בשרת
+    await db.from("sessions").insert({ token, person_id: p.id, preview: b.preview === true });
     return { token, pid: p.id };
   }
 
   const me = await who(b.token);
   const admin = adminOf(me);
+  if (me._preview && !["logout", "state"].includes(a)) fail("תצוגה מקדימה: שינויים בנתונים החיים חסומים");
 
   switch (a) {
     case "logout":
