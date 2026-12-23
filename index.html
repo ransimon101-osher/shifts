@@ -29,6 +29,40 @@ a{color:var(--teal)}
 .muted{color:var(--dim);font-size:14px}
 .sample{font-size:13px;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.move-view{margin:16px 0;min-width:0;max-width:100%;line-height:1.65}
+.mv-tools,.mv-tools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mv-tools{justify-content:space-between;margin-bottom:12px}
+.mv-tools h3{margin:0}
+.mv-tools label{color:var(--ink);cursor:pointer;font-size:15px}
+.mv-tools input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--teal)}
+.mv-scroll{border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:74vh;background:var(--panel)}
+.move-view table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.move-view td,.move-view th{vertical-align:top;text-align:start;overflow-wrap:anywhere;padding:12px;border-bottom:1px solid var(--line)}
+.move-view thead th{position:sticky;top:0;background:var(--panel2);z-index:1}
+.move-view thead th:first-child{width:112px}
+.move-view thead th:nth-child(n+3){width:21%}
+.move-view tbody tr:nth-child(even){background:var(--field)}
+.move-view tbody tr:hover{background:var(--panel2)}
+.move-view button{white-space:nowrap;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;font:inherit;padding:5px 9px;cursor:pointer}
+.move-view button:focus-visible{outline:2px solid var(--teal)}
+.move-view mark{background:var(--yel);color:var(--onyel);border-radius:4px;padding:1px 3px}
+.mv-size{display:inline-block;padding:0 6px;border-radius:6px;color:var(--teal);background:var(--panel2)}
+.mv-in span,.mv-out span{display:none}.mv-in,.move-view thead th:nth-child(3){color:var(--teal)}
+.mv-out,.move-view thead th:nth-child(4){color:var(--yel)}
+.move-view .mv-low{color:#fff;background:#942838;border-radius:5px;padding:1px 5px}
+.move-view small{display:block;width:fit-content;margin-top:4px}
+.mv-note{font-size:14px;margin-top:10px}
+.move-view [hidden]{display:none!important}
+@media(max-width:700px){
+.mv-scroll{max-height:none;overflow:visible;border:0;background:none}
+.move-view table,.move-view tbody{display:block}
+.move-view thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.move-view tbody tr{display:grid;grid-template-columns:1fr 1fr;border-radius:12px;border:1px solid var(--line);background:var(--panel);margin-bottom:12px}
+.move-view tbody th,.move-view tbody td{padding:9px 12px;border:0;min-width:0}
+.move-view tbody th,.mv-team{grid-column:1/-1}
+.move-view tbody td.mv-team{padding-top:0;border-bottom:1px solid var(--line)}
+.mv-in span,.mv-out span{display:block;font-weight:bold}
+}
 </style>
 </head>
 <body>
@@ -1041,6 +1075,47 @@ function bindEdit(map){
   });
 }
 
+let forecastMoves = false;
+function moveTable(days, minimum, forecast=false) {
+  const names = ids => ids.map(id => {
+    const n = esc(person(id)?.name || '—');
+    return !forecast && fActive() && match(id) ? '<mark>'+n+'</mark>' : n;
+  }).join(' · ') || '—';
+  const visible = days.filter(x=>forecast || (inRange(x.d) &&
+    (!fActive() || !F.onlyDays || x.staff.some(match) || x.left.some(l=>match(l.pid)))));
+  const rows = visible.map(x=>{
+    const incoming=x.entered, outgoing=x.left.map(l=>l.pid);
+    const changed=!!(incoming.length || outgoing.length);
+    const deficit=Math.max(0,minimum-x.staff.length);
+    const issues=x.alerts.filter(s=>!s.startsWith('חילוף חריג'));
+    return `<tr data-movement="${+changed}">
+      <th scope="row"><button type="button" ${forecast?'data-fd':'data-go'}="${esc(x.d)}" aria-label="פתיחת יום ${esc(dname(x.d))}">${esc(dname(x.d))}</button></th>
+      <td class="mv-team"><b class="mv-size ${deficit?'mv-low':''}" dir="ltr">${x.staff.length}/${minimum}</b> ${names(x.staff)}
+      ${issues.map(a=>'<small class="mv-low">'+esc(a)+'</small>').join('')}</td>
+      <td class="mv-in"><span>נכנסים</span>${names(incoming)}</td>
+      <td class="mv-out"><span>יוצאים</span>${names(outgoing)}</td></tr>`;
+  });
+  return `<section class="move-view"><div class="mv-tools"><h3>לוח יומי וחילופים</h3>
+    <label><input type="checkbox" data-changes> רק ימים עם חילופים</label></div>
+    <div class="mv-scroll"><table aria-label="לוח יומי וחילופים"><thead><tr><th scope="col">יום</th><th scope="col">איוש</th><th scope="col">נכנסים</th><th scope="col">יוצאים</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table></div>
+    <p class="muted" data-empty ${rows.length?'hidden':''}>אין ימים מתאימים לסינון.</p>
+    <p class="muted mv-note">התאריך פותח את פרטי היום. החילופים מחושבים מול היום הקודם בלוח המלא. ביום פתיחת התקופה אין נתון להשוואה.</p></section>`;
+}
+function bindMoves(container) {
+  const box=container.querySelector('[data-changes]');
+  if (!box) return;
+  const root=box.closest('.move-view');
+  box.onchange=()=>{
+    let count=0;
+    root.querySelectorAll('[data-movement]').forEach(row=>{
+      row.hidden=box.checked && row.dataset.movement==='0';
+      if (!row.hidden) count++;
+    });
+    root.querySelector('[data-empty]').hidden=!!count;
+  };
+}
+
 function renderBoard(){
   if (F.autoCleared) { F.autoCleared = false; if (!F.people.size && !F.roles.size) { F.people = new Set([S.user]); F.auto = true; } }
   const R = compute();
@@ -1056,6 +1131,7 @@ function renderBoard(){
   const weekText = Array.from({length:7},(_,i)=>map.get(add(weekFrom,i))).filter(Boolean)
     .map(x=>`${dname(x.d)}: ${x.staff.map(id=>person(id)?.name).join(', ')}`).join('\n');
   let body = '', navLabel = '';
+  if (mode === 'moves') body = moveTable(R.days,st.min);
   if (mode === 'grid') body = shown.length ? `<div class="grid ${fActive()?'dim':''}">${shown.map(x=>dayCard(x,pend)).join('')}</div>` : (fActive() ? '<p class="muted">אין ימי עבודה לפי הסינון. לחיצה על "הצג את כולם" בסינון מציגה את כל הלוח.</p>' : '<p class="muted">אין ימים בטווח התאריכים שבחרת.</p>');
   if (mode === 'week') {
     navLabel = `${short(weekFrom)} – ${short(add(weekFrom,6))}`;
@@ -1081,9 +1157,9 @@ function renderBoard(){
   if (mode === 'week' && editMode) body = editWeek(weekFrom, map);
   app.innerHTML = `
   <div class="bar">
-    <div class="seg" role="tablist">${[['grid','כל התקופה'],['day','יום'],['week','שבוע'],['month','חודש']].map(([k,t])=>`<button class="${mode===k?'on':''}" data-mode="${k}">${t}</button>`).join('')}</div>
+    <div class="seg" role="tablist">${[['grid','כל התקופה'],['moves','חילופים'],['day','יום'],['week','שבוע'],['month','חודש']].map(([k,t])=>`<button class="${mode===k?'on':''}" data-mode="${k}">${t}</button>`).join('')}</div>
     ${isAdmin() && (mode==='day'||mode==='week')?`<button id="edm" class="${editMode?'pri':''}" style="${editMode?'':'border:1px solid var(--yel)'}">${editMode?'✓ סיום עריכה':'✎ מצב עריכה'}</button>`:''}
-    ${mode!=='grid'?`<div class="seg"><button id="prev" aria-label="קודם">→</button><button id="tday">היום</button><button id="next" aria-label="הבא">←</button><b style="align-self:center;padding-inline:8px">${navLabel}</b></div>`:''}
+    ${mode!=='grid'&&mode!=='moves'?`<div class="seg"><button id="prev" aria-label="קודם">→</button><button id="tday">היום</button><button id="next" aria-label="הבא">←</button><b style="align-self:center;padding-inline:8px">${navLabel}</b></div>`:''}
   </div>
   <div class="bar">
     <button class="pri" id="newc">+ הגשת אילוץ</button>
@@ -1098,7 +1174,7 @@ function renderBoard(){
     ${allAlerts.slice(0,6).map(x=>`<div class="alert">${dname(x.d)}: ${esc(x.a)}</div>`).join('')}
     ${allAlerts.length>6?`<div class="muted">ועוד ${allAlerts.length-6} התראות</div>`:''}
   </div>`:''}
-  ${mode!=='day'?`<div class="legend"><span><span class="chip in">שם</span> נכנס היום</span><span><span class="chip lock">שם</span> קבוע ידנית</span><span class="tag">⇄ יום חילוף</span><span>לחיצה על יום פותחת אותו</span></div>`:''}
+  ${mode!=='day'&&mode!=='moves'?`<div class="legend"><span><span class="chip in">שם</span> נכנס היום</span><span><span class="chip lock">שם</span> קבוע ידנית</span><span class="tag">⇄ יום חילוף</span><span>לחיצה על יום פותחת אותו</span></div>`:''}
   ${body}`;
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode;
     if (editMode && mode !== 'day' && mode !== 'week') { editMode = false; const bf = editBefore; editBefore = null; renderBoard(); if (bf) announceDiff(bf, 'עדכון ידני'); return; }
@@ -1115,6 +1191,7 @@ function renderBoard(){
     else { editMode = false; const b = editBefore; editBefore = null; renderBoard(); if (b) announceDiff(b, 'עדכון ידני'); }
   });
   document.getElementById('hweek')?.addEventListener('click', async e => { if (await copyText(weekHummers(R, weekFrom))) e.target.textContent = 'הועתק ✓'; });
+  bindMoves(app);
   bindFilter(renderBoard);
   document.getElementById('fall')?.addEventListener('click', e => { e.preventDefault(); F.people.clear(); F.roles.clear(); renderBoard(); });
   document.getElementById('golive')?.addEventListener('click', () => goLive());
@@ -1355,8 +1432,13 @@ function renderForecast(){
       <div class="row"><button class="pri" id="fapply">החלה על הלוח האמיתי</button><button id="freset">חזרה להגדרות הנוכחיות</button></div>
     </div>
   </div>
+  ${fcDay?'':`<div class="seg"><button type="button" id="fcardview" aria-pressed="${!forecastMoves}" class="${forecastMoves?'':'on'}">כרטיסים</button><button type="button" id="fmoveview" aria-pressed="${forecastMoves}" class="${forecastMoves?'on':''}">חילופים</button></div>`}
   ${fcDay ? dayDetail(fcDay, map, fcCtx()) + '<div class="row" style="margin:12px 0"><button id="fback">חזרה לכל הימים</button></div>' :
+    forecastMoves ? moveTable(m.R.days,FC.min,true) :
     `<p class="muted" style="margin-bottom:8px">לחיצה על יום פותחת אותו לעריכה בחיזוי.</p><div class="grid">${m.R.days.map(x=>`<div class="day click ${x.alerts.filter(t=>!t.startsWith('חילוף חריג')).length?'bad':''} ${x.swap?'swap':''}" data-fd="${x.d}" tabindex="0" role="button"><div class="dh"><b>${dname(x.d)}</b><span class="cnt">${x.staff.length}</span></div>${x.swap?'<span class="tag">⇄ חילוף</span>':''}<div class="chips">${x.staff.map(id=>chip(id,x)).join('')}</div>${x.alerts.map(a=>`<div class="out" style="color:var(--badtx)">${esc(a)}</div>`).join('')}</div>`).join('')}</div>`}`;
+  bindMoves(app);
+  document.getElementById('fmoveview')?.addEventListener('click',()=>{forecastMoves=true; renderForecast();});
+  document.getElementById('fcardview')?.addEventListener('click',()=>{forecastMoves=false; renderForecast();});
   const modeSel = document.getElementById('fmode'); modeSel.value = FC.swapMode;
   ['weekday','periodic'].forEach(k => document.getElementById('fx-'+k).style.display = FC.swapMode===k ? '' : 'none');
   const num = (id, def) => Math.max(id==='ff'?0:1, +document.getElementById(id).value || def);
