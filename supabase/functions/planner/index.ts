@@ -46,6 +46,25 @@ async function runOf(oidc: unknown) {
 }
 async function admin(token: unknown) { const p = await who(token); if (!adminOf(p)) fail("רק אחראי שיבוץ יכול לעשות את זה"); return p; }
 
+// סד״כ מופחת: עד 4 ימים במצטבר לכל התקופה, ואף פעם לא מתחת ל-9. הקלה נקודתית לתכנית, לא שינוי של המינימום הקבוע
+const RELIEF_DAYS = 4, RELIEF_FLOOR = 9;
+// תקנים חסרים ביום: כל אדם ממלא תקן אחד, כמו בבדיקת התקינות של האתר
+function missingRoles(s: any, slots: string[][], staff: string[], roles: Map<string, string[]>) {
+  const cover = new Map<string, string[]>((s.cover ?? []).filter((c: any) => c.role !== "לוחם").map((c: any) => [c.role, c.covers ?? []]));
+  const can = (pid: string, need: string[]) => {
+    const rs = ["לוחם", ...(roles.get(pid) ?? [])];
+    return need.some((n) => rs.includes(n) || rs.some((x) => (cover.get(x) ?? []).includes(n)));
+  };
+  const owner = new Map<string, number>();
+  const take = (i: number, seen: Set<string>): boolean => staff.some((p) => {
+    if (seen.has(p) || !can(p, slots[i])) return false;
+    seen.add(p);
+    if (owner.has(p) && !take(owner.get(p)!, seen)) return false;
+    owner.set(p, i); return true;
+  });
+  return slots.filter((_, i) => !take(i, new Set())).map((n) => n.join(" / "));
+}
+
 // בקשה למנוע: נבנית מהמסד. מהדפדפן מגיעים רק מספרים להגדרות הטיוטה, וימי עבר (מזהים בלבד)
 async function buildInput(b: any, asOf = today()) {
   const [{ data: st }, { data: people }, { data: cons }, { data: locks }, { data: wishes }] = await Promise.all([
@@ -60,7 +79,7 @@ async function buildInput(b: any, asOf = today()) {
   if (!isDate(start)) fail("חסר תאריך התחלה");
   const settings = {
     start, days: int(d.days ?? s.days, 1, 120, "ימים"), min: int(d.min ?? s.min, 1, 60, "מינימום"),
-    onDays: int(d.onDays ?? s.onDays, 1, 9, "מסגרת"), minRest: int(d.minRest ?? s.minRest ?? s.onDays, 1, 30, "מנוחה"),
+    onDays: int(s.onDays, 1, 9, "מסגרת"), minRest: int(s.minRest || s.onDays, 1, 30, "מנוחה"),
     absoluteMax: int(d.absoluteMax ?? s.absoluteMax ?? 9, 1, 9, "תקרה"),
     roles: (s.roles ?? []).map((r: any) => ({ name: String(r.name), count: Number(r.count) | 0, max: Number(r.max) | 0 })),
     cover: (s.cover ?? []).map((r: any) => ({ role: String(r.role), covers: (r.covers ?? []).map(String) })),
@@ -68,12 +87,11 @@ async function buildInput(b: any, asOf = today()) {
   };
   const ids = new Set((people ?? []).map((p: any) => p.id));
   const o = b.options ?? {};
-  const frames = Array.isArray(o.frames) ? [...new Set(o.frames.map((f: unknown) => int(f, 1, 9, "מסגרת")))].slice(0, 3) : [settings.onDays];
   const options = {
-    minimumFullDays: int(o.minimumFullDays ?? 4, 2, 10, "ימי מנוחה מלאים"), maxMissing: int(o.maxMissing ?? 3, 0, 3, "חוסר"),
+    minimumFullDays: int(o.minimumFullDays ?? 4, 2, 10, "ימי מנוחה מלאים"), reliefDays: int(o.reliefDays ?? RELIEF_DAYS, 0, RELIEF_DAYS, "ימי סד״כ מופחת"), floor: RELIEF_FLOOR,
     peerTolerance: int(o.peerTolerance ?? 2, 0, 4, "סף עמיתים"), maxPeerGap: int(o.maxPeerGap ?? 4, 1, 10, "פער"),
-    maxChangeDates: int(o.maxChangeDates ?? 15, 1, settings.days, "מועדי חילוף"),
-    frames, seconds: 60, workers: 4,
+    maxChangeDates: int(o.maxChangeDates ?? 18, 1, settings.days, "מועדי חילוף"),
+    seconds: 540, repair: true,
   };
   const frozen: Record<string, string[]> = {};
   for (const [t, row] of Object.entries(b.frozen ?? {})) {
@@ -121,7 +139,7 @@ async function jobFor(b: any, status: string) {
   const { data: j } = await db.from("plan_jobs").select("*").eq("id", b.job).maybeSingle();
   if (!j || j.status !== status) fail("אין הרשאה");
   if (status === "running" && j.run_id !== run) fail("אין הרשאה");
-  if (Date.now() - new Date(j.created_at).getTime() > 20 * 60e3) fail("פג תוקף הבקשה");
+  if (Date.now() - new Date(j.created_at).getTime() > 25 * 60e3) fail("פג תוקף הבקשה");
   return { j, run };
 }
 
@@ -129,13 +147,13 @@ async function handle(b: any) {
   switch (b.action) {
     case "start": {
       const me = await admin(b.token);
-      const { data: busy } = await db.from("plan_jobs").select("id, created_at").in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 15 * 60e3).toISOString());
-      const BUSY = "כבר יש חישוב פעיל. התוצאה תגיע בעוד כמה דקות.";
+      const { data: busy } = await db.from("plan_jobs").select("id, created_at").in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 20 * 60e3).toISOString());
+      const BUSY = "כבר יש חישוב פעיל. התוצאה תגיע תוך כ-10 דקות.";
       if (busy?.length) fail(BUSY);
       const { input, hash } = await buildInput(b);
       // חישוב שנתקע נסגר, ואז האינדקס plan_jobs_one_active מבטיח שרק בקשה אחת נפתחת גם כששתיים מגיעות יחד
       await db.from("plan_jobs").update({ status: "failed", error: "החישוב לא הסתיים בזמן", input: null, finished_at: new Date().toISOString() })
-        .in("status", ["queued", "running"]).lt("created_at", new Date(Date.now() - 15 * 60e3).toISOString());
+        .in("status", ["queued", "running"]).lt("created_at", new Date(Date.now() - 20 * 60e3).toISOString());
       const { data: j, error } = await db.from("plan_jobs").insert({ created_by: me.id, input, input_hash: hash }).select("id").single();
       if (error?.code === "23505") fail(BUSY);
       if (error) throw error;
@@ -156,7 +174,7 @@ async function handle(b: any) {
       const { j } = await jobFor(b, "running");
       const ok = b.result && typeof b.result === "object" && JSON.stringify(b.result).length < 3e6;
       const si = j.input?.settings ?? {};
-      const request = { draft: { min: si.min, onDays: si.onDays, minRest: si.minRest }, options: j.input?.options ?? {} };
+      const request = { draft: { min: si.min }, options: j.input?.options ?? {} };
       await db.from("plan_jobs").update({
         status: ok ? "done" : "failed", result: ok ? { ...b.result, request } : null, error: ok ? null : String(b.error ?? "תוצאה לא תקינה").slice(0, 300),
         input: null, finished_at: new Date().toISOString(),
@@ -182,15 +200,36 @@ async function handle(b: any) {
       const me = await admin(b.token); noPreview(me);
       const rows = b.rows, s = b.settings ?? {};
       if (!Array.isArray(rows) || !rows.length || rows.length > 120) fail("תכנית לא תקינה");
-      if (isUuid(b.job)) {
-        const { data: j } = await db.from("plan_jobs").select("result").eq("id", b.job).maybeSingle();
-        if (j?.result?.needsDecision && b.relaxed !== true) fail("החלופה מקלה בבקשות מחייבות. צריך לאשר את ההקלה במפורש.");
+      const { data: j } = isUuid(b.job) ? await db.from("plan_jobs").select("result").eq("id", b.job).maybeSingle() : { data: null };
+      if (j) {
+        if (j.result?.needsDecision && b.relaxed !== true) fail("החלופה מקלה בבקשות מחייבות. צריך לאשר את ההקלה במפורש.");
       }
-      const { data: people } = await db.from("people").select("id");
+      const { data: people } = await db.from("people").select("id, roles");
+      const { data: cfg } = await db.from("settings").select("data").eq("id", 1).maybeSingle();
+      const perm = cfg?.data ?? {};
       const ids = new Set((people ?? []).map((p: any) => p.id)), min = int(s.min, 1, 60, "מינימום");
+      if (min < Number(perm.min ?? 1)) fail("אי אפשר לשמור תכנית מתחת למינימום הקבוע. ירידה נקודתית נשמרת רק כסד״כ מופחת שאושר.");
+      // סד״כ מופחת: רק ימים שהמנוע הציע, באישור מפורש, בלי לפגוע באף תקן של בעל תפקיד או של האמר
+      const asked = b.relief && typeof b.relief === "object" ? b.relief : {}, relief: Record<string, number> = {}, now = today();
+      const offered = new Map<string, number>((j?.result?.reduced?.shortages ?? []).map((g: any) => [g.date, g.strength]));
+      const roles = new Map<string, string[]>((people ?? []).map((p: any) => [p.id, p.roles ?? []]));
+      const roster = (perm.roles ?? []).flatMap((r: any) => Array(Math.max(0, r.count | 0)).fill([r.name]));
+      const cars = (perm.hummers ?? []).filter((h: any) => h.name).flatMap((h: any) => h.needs ?? []);
+      let low = 0;
       for (const r of rows) {
         if (!isDate(r.d) || !Array.isArray(r.staff) || !r.staff.every((x: any) => ids.has(x)) || new Set(r.staff).size !== r.staff.length) fail("תכנית לא תקינה");
-        if (r.staff.length < min) fail("אי אפשר לשמור תכנית עם חוסר באיוש. צריך להשלים קודם.");
+        if (r.staff.length >= min) continue;
+        low++;
+        if (r.d < now) continue; // עבר: היסטוריה, לא תכנון. נספר במכסה של ארבעת הימים
+        if (asked[r.d] !== r.staff.length || offered.get(r.d) !== r.staff.length) fail("אי אפשר לשמור תכנית עם חוסר באיוש שלא הוצע ואושר כסד״כ מופחת.");
+        if (r.staff.length < RELIEF_FLOOR) fail(`הסד״כ לא יכול לרדת מתחת ל-${RELIEF_FLOOR}.`);
+        const lack = [...missingRoles(perm, roster, r.staff, roles), ...missingRoles(perm, cars, r.staff, roles)];
+        if (lack.length) fail(`ביום ${r.d} חסר בעל תפקיד (${lack.join(", ")}). אי אפשר לאשר סד״כ מופחת על חשבון תקן.`);
+        relief[r.d] = r.staff.length;
+      }
+      if (Object.keys(relief).length) {
+        if (b.reliefApproved !== true) fail("סד״כ מופחת דורש אישור מפורש של האחראי.");
+        if (low > RELIEF_DAYS) fail(`אפשר לכל היותר ${RELIEF_DAYS} ימים בסד״כ מופחת בכל התקופה.`);
       }
       // שמירה חוזרת של אותה תכנית לא יוצרת תכנית נוספת
       const flat = (r: any) => JSON.stringify((r ?? []).map((x: any) => [x.d, x.staff]));
@@ -198,8 +237,10 @@ async function handle(b: any) {
       const same = (a: any) => !!a && a.settings?.min === min && flat(a.rows) === flat(rows);
       const prev = await active();
       if (same(prev)) return { ok: true };
+      // הקלות שאושרו בתכנית הקודמת נשמרות רק לימים שכבר עברו
+      for (const [d, n] of Object.entries(prev?.settings?.relief ?? {})) if (d < now && rows.some((r: any) => r.d === d)) relief[d] = n as number;
       if (prev) await db.from("plans").update({ active: false }).eq("id", prev.id);
-      const { error } = await db.from("plans").insert({ approved_by: me.id, job_id: isUuid(b.job) ? b.job : null, settings: { min, onDays: int(s.onDays, 1, 9, "מסגרת"), start: rows[0].d, days: rows.length }, rows, summary: b.summary ?? null });
+      const { error } = await db.from("plans").insert({ approved_by: me.id, job_id: isUuid(b.job) ? b.job : null, settings: { min, onDays: int(s.onDays, 1, 9, "מסגרת"), start: rows[0].d, days: rows.length, ...(Object.keys(relief).length ? { relief } : {}) }, rows, summary: b.summary ?? null });
       if (error?.code === "23505") { if (same(await active())) return { ok: true }; fail("תכנית אחרת נשמרה באותו זמן. רעננו ובדקו את הלוח."); }
       if (error) throw error;
       return { ok: true };
