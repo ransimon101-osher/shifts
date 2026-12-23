@@ -47,7 +47,7 @@ async function runOf(oidc: unknown) {
 async function admin(token: unknown) { const p = await who(token); if (!adminOf(p)) fail("רק אחראי שיבוץ יכול לעשות את זה"); return p; }
 
 // בקשה למנוע: נבנית מהמסד. מהדפדפן מגיעים רק מספרים להגדרות הטיוטה, וימי עבר (מזהים בלבד)
-async function buildInput(b: any) {
+async function buildInput(b: any, asOf = today()) {
   const [{ data: st }, { data: people }, { data: cons }, { data: locks }, { data: wishes }] = await Promise.all([
     db.from("settings").select("data").eq("id", 1).maybeSingle(),
     db.from("people").select("id, roles, availability"),
@@ -75,7 +75,7 @@ async function buildInput(b: any) {
     maxChangeDates: int(o.maxChangeDates ?? 15, 1, settings.days, "מועדי חילוף"),
     frames, seconds: 60, workers: 4,
   };
-  const asOf = today(), frozen: Record<string, string[]> = {};
+  const frozen: Record<string, string[]> = {};
   for (const [t, row] of Object.entries(b.frozen ?? {})) {
     if (!isDate(t) || t >= asOf || !Array.isArray(row) || !row.every((x) => ids.has(x))) fail("ימי עבר לא תקינים");
     frozen[t] = row as string[];
@@ -90,7 +90,10 @@ async function buildInput(b: any) {
       ? { id: w.id, pid: w.person_id, strength: w.strength, rotation: w.rotation }
       : { id: w.id, pid: w.person_id, strength: w.strength, from: w.from_date, to: w.to_date }),
   };
-  const { hint: _h, ...forHash } = input;
+  // טביעת הנתונים לזיהוי שינוי: בלי תלות בסדר השורות במסד, ובלי ימי עבר (האתר משווה אותם בעצמו)
+  const { hint: _h, ...rest } = input, by = (a: any, z: any) => { const x = JSON.stringify(a), y = JSON.stringify(z); return x < y ? -1 : x > y ? 1 : 0; };
+  const forHash = { ...rest, frozen: {}, people: [...input.people].sort(by), constraints: [...input.constraints].sort(by),
+    wishes: [...input.wishes].sort(by), locks: Object.entries(input.locks).sort(by) };
   return { input, hash: await sha(JSON.stringify(forHash)) };
 }
 
@@ -147,8 +150,10 @@ async function handle(b: any) {
     case "job_result": {
       const { j } = await jobFor(b, "running");
       const ok = b.result && typeof b.result === "object" && JSON.stringify(b.result).length < 3e6;
+      const si = j.input?.settings ?? {};
+      const request = { draft: { min: si.min, onDays: si.onDays, minRest: si.minRest }, options: j.input?.options ?? {} };
       await db.from("plan_jobs").update({
-        status: ok ? "done" : "failed", result: ok ? b.result : null, error: ok ? null : String(b.error ?? "תוצאה לא תקינה").slice(0, 300),
+        status: ok ? "done" : "failed", result: ok ? { ...b.result, request } : null, error: ok ? null : String(b.error ?? "תוצאה לא תקינה").slice(0, 300),
         input: null, finished_at: new Date().toISOString(),
       }).eq("id", j.id);
       await notify(j.created_by, ok ? "חישוב החלופות הסתיים. אפשר לראות אותן במסך החיזוי." : "חישוב החלופות נכשל. אפשר לנסות שוב מהחיזוי.");
@@ -159,7 +164,12 @@ async function handle(b: any) {
       const { data: j } = await db.from("plan_jobs").select("id, status, created_at, finished_at, result, error, input_hash").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (!j) return { job: null };
       let changed = false;
-      if (j.status === "done" && b.draft) { const { hash } = await buildInput({ draft: b.draft, options: b.options }).catch(() => ({ hash: "" })); changed = !!hash && hash !== j.input_hash; }
+      if (j.status === "done" && b.draft) {
+        // בודקים מול ההגדרות שהחישוב רץ איתן ומול יום החישוב, כדי שרענון הדף או מעבר יום לא ייראו כשינוי בנתונים
+        const q = j.result?.request, day = new Date(j.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+        const { hash } = await buildInput({ draft: { ...b.draft, ...(q?.draft ?? {}) }, options: q?.options ?? b.options }, day).catch(() => ({ hash: "" }));
+        changed = hash !== j.input_hash;
+      }
       const { input_hash: _x, ...rest } = j;
       return { job: { ...rest, changed } };
     }
