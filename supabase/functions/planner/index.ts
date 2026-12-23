@@ -1,8 +1,10 @@
 // Edge Function נפרדת: תכנון במנוע המתמטי (OR-Tools ב-GitHub Actions במאגר פרטי).
 // לא נוגעת בפונקציה api. סודות: GITHUB_SOLVER_TOKEN (טוקן מוגבל, Actions בלבד, במאגר הפותר בלבד), GITHUB_SOLVER_REPO, MAIN_ADMIN.
 // אבטחה: רק אחראי מחובר מפעיל. הבקשה נבנית כאן מהמסד, עם מזהים, תפקידים ותאריכים בלבד.
-// לכל הרצה אסימון חד-פעמי, נשמר רק כגיבוב, ומאפשר רק לקרוא את הבקשה שלה פעם אחת ולכתוב את התוצאה שלה פעם אחת.
+// ההרצה ב-GitHub מזדהה בזהות ההרצה החתומה של GitHub (OIDC). השרת מאמת חתימה, מאגר, ענף וקובץ הרצה,
+// וקושר את הבקשה להרצה אחת: רק היא קוראת את הבקשה פעם אחת וכותבת את התוצאה פעם אחת. אין מפתחות בקלט או ביומן.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const GH_TOKEN = Deno.env.get("GITHUB_SOLVER_TOKEN") ?? "";
@@ -26,9 +28,21 @@ const adminOf = (p: any) => !!p && (p.admin || p.name === MAIN_ADMIN);
 
 async function who(token: unknown) {
   if (!isUuid(token)) fail("צריך להתחבר", true);
-  const { data } = await db.from("sessions").select("person_id, people(*)").eq("token", token).maybeSingle();
+  const { data } = await db.from("sessions").select("person_id, preview, people(*)").eq("token", token).maybeSingle();
   const p: any = data?.people; if (!p) fail("פג תוקף החיבור, יש להתחבר מחדש", true);
-  return p;
+  return { ...p, _preview: !!data?.preview };
+}
+// תצוגה מקדימה: מותר רק לחשב חלופות ולקרוא. כל כתיבה אחרת נחסמת כאן בשרת
+const noPreview = (p: any) => { if (p._preview) fail("תצוגה מקדימה: שינויים בנתונים החיים חסומים"); };
+const JWKS = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
+async function runOf(oidc: unknown) {
+  if (typeof oidc !== "string" || oidc.length > 8000) fail("אין הרשאה");
+  try {
+    const { payload: t }: any = await jwtVerify(oidc, JWKS, { issuer: "https://token.actions.githubusercontent.com", audience: "shifts-planner" });
+    if (t.repository !== GH_REPO || t.ref !== "refs/heads/main" || t.event_name !== "workflow_dispatch"
+      || !String(t.workflow_ref ?? "").startsWith(`${GH_REPO}/.github/workflows/solve.yml@`)) fail("אין הרשאה");
+    return String(t.run_id);
+  } catch (e) { if (e instanceof AppError) throw e; fail("אין הרשאה"); }
 }
 async function admin(token: unknown) { const p = await who(token); if (!adminOf(p)) fail("רק אחראי שיבוץ יכול לעשות את זה"); return p; }
 
@@ -80,12 +94,12 @@ async function buildInput(b: any) {
   return { input, hash: await sha(JSON.stringify(forHash)) };
 }
 
-async function dispatch(job: string, key: string) {
+async function dispatch(job: string) {
   if (!GH_TOKEN || !/^[\w.-]+\/[\w.-]+$/.test(GH_REPO)) fail("המנוע עוד לא מחובר (חסר GITHUB_SOLVER_TOKEN או GITHUB_SOLVER_REPO)");
   const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/solve.yml/dispatches`, {
     method: "POST",
     headers: { authorization: `Bearer ${GH_TOKEN}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "shifts-planner" },
-    body: JSON.stringify({ ref: "main", inputs: { job, key } }),
+    body: JSON.stringify({ ref: "main", inputs: { job } }),
   });
   if (r.status !== 204) fail(`לא הצלחתי להפעיל את המנוע (GitHub ${r.status})`);
 }
@@ -98,12 +112,14 @@ async function notify(pid: string | null, text: string) {
     body: JSON.stringify({ chat_id: p.telegram_chat_id, text: text + (APP_URL ? `\n${APP_URL}#forecast` : "") }) }).catch(() => {});
 }
 
-async function jobByKey(b: any, status: string) {
-  if (!isUuid(b.job) || typeof b.key !== "string" || b.key.length < 40) fail("בקשה לא תקינה");
+async function jobFor(b: any, status: string) {
+  if (!isUuid(b.job)) fail("בקשה לא תקינה");
+  const run = await runOf(b.oidc);
   const { data: j } = await db.from("plan_jobs").select("*").eq("id", b.job).maybeSingle();
-  if (!j || j.status !== status || !j.key_hash || j.key_hash !== await sha(b.key)) fail("אין הרשאה");
+  if (!j || j.status !== status) fail("אין הרשאה");
+  if (status === "running" && j.run_id !== run) fail("אין הרשאה");
   if (Date.now() - new Date(j.created_at).getTime() > 20 * 60e3) fail("פג תוקף הבקשה");
-  return j;
+  return { j, run };
 }
 
 async function handle(b: any) {
@@ -113,26 +129,27 @@ async function handle(b: any) {
       const { data: busy } = await db.from("plan_jobs").select("id, created_at").in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 15 * 60e3).toISOString());
       if (busy?.length) fail("כבר יש חישוב פעיל. התוצאה תגיע בעוד כמה דקות.");
       const { input, hash } = await buildInput(b);
-      const key = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((x) => x.toString(16).padStart(2, "0")).join("");
-      const { data: j, error } = await db.from("plan_jobs").insert({ created_by: me.id, input, input_hash: hash, key_hash: await sha(key) }).select("id").single();
+      const { data: j, error } = await db.from("plan_jobs").insert({ created_by: me.id, input, input_hash: hash }).select("id").single();
       if (error) throw error;
-      try { await dispatch(j.id, key); } catch (e) {
-        await db.from("plan_jobs").update({ status: "failed", error: (e as Error).message, input: null, key_hash: null, finished_at: new Date().toISOString() }).eq("id", j.id);
+      try { await dispatch(j.id); } catch (e) {
+        await db.from("plan_jobs").update({ status: "failed", error: (e as Error).message, input: null, finished_at: new Date().toISOString() }).eq("id", j.id);
         throw e;
       }
       return { job: j.id };
     }
     case "job_input": {
-      const j = await jobByKey(b, "queued");
-      await db.from("plan_jobs").update({ status: "running" }).eq("id", j.id);
+      const { j, run } = await jobFor(b, "queued");
+      // נקשר להרצה הזו בלבד, ורק אם עוד אף הרצה לא לקחה את הבקשה
+      const { data: took } = await db.from("plan_jobs").update({ status: "running", run_id: run }).eq("id", j.id).eq("status", "queued").select("id");
+      if (!took?.length) fail("אין הרשאה");
       return { input: j.input };
     }
     case "job_result": {
-      const j = await jobByKey(b, "running");
+      const { j } = await jobFor(b, "running");
       const ok = b.result && typeof b.result === "object" && JSON.stringify(b.result).length < 3e6;
       await db.from("plan_jobs").update({
         status: ok ? "done" : "failed", result: ok ? b.result : null, error: ok ? null : String(b.error ?? "תוצאה לא תקינה").slice(0, 300),
-        input: null, key_hash: null, finished_at: new Date().toISOString(),
+        input: null, finished_at: new Date().toISOString(),
       }).eq("id", j.id);
       await notify(j.created_by, ok ? "חישוב החלופות הסתיים. אפשר לראות אותן במסך החיזוי." : "חישוב החלופות נכשל. אפשר לנסות שוב מהחיזוי.");
       return { ok: true };
@@ -147,9 +164,13 @@ async function handle(b: any) {
       return { job: { ...rest, changed } };
     }
     case "plan_save": {
-      const me = await admin(b.token);
+      const me = await admin(b.token); noPreview(me);
       const rows = b.rows, s = b.settings ?? {};
       if (!Array.isArray(rows) || !rows.length || rows.length > 120) fail("תכנית לא תקינה");
+      if (isUuid(b.job)) {
+        const { data: j } = await db.from("plan_jobs").select("result").eq("id", b.job).maybeSingle();
+        if (j?.result?.needsDecision && b.relaxed !== true) fail("החלופה מקלה בבקשות מחייבות. צריך לאשר את ההקלה במפורש.");
+      }
       const { data: people } = await db.from("people").select("id");
       const ids = new Set((people ?? []).map((p: any) => p.id)), min = int(s.min, 1, 60, "מינימום");
       for (const r of rows) {
@@ -174,7 +195,7 @@ async function handle(b: any) {
       return { wishes: (data ?? []).map((w: any) => ({ id: w.id, pid: w.person_id, from: w.from_date, to: w.to_date, rotation: w.rotation, strength: w.strength, note: w.note, status: w.status })) };
     }
     case "wish_add": {
-      const me = await who(b.token), adm = adminOf(me);
+      const me = await who(b.token), adm = adminOf(me); noPreview(me);
       const pid = adm && isUuid(b.pid) ? b.pid : me.id;
       const strength = b.strength === "must" ? "must" : "pref";
       const row: any = { person_id: pid, strength, note: String(b.note ?? "").slice(0, 200), created_by: me.id,
@@ -196,14 +217,14 @@ async function handle(b: any) {
       return { ok: true };
     }
     case "wish_cancel": {
-      const me = await who(b.token);
+      const me = await who(b.token); noPreview(me);
       if (!isUuid(b.id)) fail("בקשה לא תקינה");
       if (adminOf(me)) await db.from("wishes").delete().eq("id", b.id);
       else await db.from("wishes").delete().eq("id", b.id).eq("person_id", me.id).or("status.eq.pending,strength.eq.pref");
       return { ok: true };
     }
     case "wish_decide": {
-      const me = await admin(b.token);
+      const me = await admin(b.token); noPreview(me);
       if (!isUuid(b.id) || !["approved", "rejected"].includes(b.status)) fail("בקשה לא תקינה");
       await db.from("wishes").update({ status: b.status, decided_by: me.id }).eq("id", b.id);
       return { ok: true };
@@ -218,7 +239,7 @@ async function handle(b: any) {
       return { token: !!GH_TOKEN, repo: !!GH_REPO, github };
     }
     case "plan_clear": {
-      await admin(b.token);
+      noPreview(await admin(b.token));
       await db.from("plans").update({ active: false }).eq("active", true);
       return { ok: true };
     }
