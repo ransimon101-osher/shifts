@@ -273,6 +273,15 @@ async function refresh(){
   const k = JSON.stringify([j.people, j.constraints, j.locks, j.settings]);
   if (k !== lastKey) { sugCache = null; lastKey = k; }
   S = {...S, people:j.people, constraints:j.constraints, locks:j.locks, settings:normSettings(j.settings), user:j.me, main:j.main};
+  try { const pj = await callPlanner('plan_get'); const pk = JSON.stringify(pj.plan); if (pk !== JSON.stringify(S.plan||null)) sugCache = null; S.plan = pj.plan; } catch(e) { /* בלי תכנית: הלוח מחושב כרגיל */ }
+}
+const PLAN_URL = API_URL ? API_URL.replace(/\/api$/, '/planner') : '';
+async function callPlanner(action, payload = {}){
+  if (!PLAN_URL) throw new Error('המנוע המתמטי זמין רק באתר המחובר');
+  const r = await fetch(PLAN_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({action, token, ...payload})});
+  let j = {}; try { j = await r.json(); } catch(e){}
+  if (!r.ok || j.error) throw new Error(j.error || 'שגיאת חיבור למנוע');
+  return j;
 }
 // פעולה: בשרת אם מחובר, אחרת מקומית
 async function act(action, payload, local){
@@ -457,6 +466,8 @@ function resolveSettings(st, cons = S.constraints, locks = S.locks){
   AUTO.key = key; AUTO.st = {...best.o, autoPicked:true};
   return AUTO.st;
 }
+// התכנית המאושרת חלה כשהתקופה שלה זהה לתקופה בהגדרות. בחיזוי משחקים עם סבבים בלי התכנית (noPlan)
+const planFor = st => !st.noPlan && S.plan && S.plan.settings?.start === st.start && S.plan.settings?.days === st.days ? S.plan.rows : null;
 const compute = (st = S.settings, cons = S.constraints, locks = S.locks) => computeRaw(resolveSettings(st, cons, locks), cons, locks);
 
 // שלב 1: תכנון הסבב מול אילוצים קשיחים. שלב 2: מחליף ראש בראש לאילוצים דינמיים.
@@ -468,7 +479,7 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const clen = c => Math.round((pd(c.to) - pd(c.from)) / 864e5) + 1;
   const keepFrame = st.keepFrame !== false;
   const hard = approved.filter(c => c.kind !== 'dynamic' && !(keepFrame && clen(c) < st.onDays));
-  const dyn = approved.filter(c => c.kind === 'dynamic' || (keepFrame && clen(c) < st.onDays)).sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
+  let dyn = approved.filter(c => c.kind === 'dynamic' || (keepFrame && clen(c) < st.onDays)).sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
   const offIn = list => (pid, d) => list.some(c => c.pid === pid && c.from <= d && d <= c.to);
   const offHard = offIn(hard), off = offIn(approved);
   const lock = (d, pid) => locksIn[d+'|'+pid];
@@ -525,6 +536,15 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     prev = staff;
   });
 
+  // תכנית מאושרת מהמנוע המתמטי: היא הבסיס במקום שלב 1. אילוץ שנכנס אחריה מטופל ראש בראש בשלב 2,
+  // בלי להזיז את שאר התכנית. בלי קביעות ידניות מלאכותיות. תכנון מחדש עושים מהחיזוי.
+  const base = planFor(st);
+  if (base) {
+    const ids = new Set(P.map(p => p.id));
+    dates.forEach((d, i) => { const r = base[i]; if (r && r.d === d) plan[i] = r.staff.filter(x => ids.has(x)); });
+    dyn = [...approved].sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)));
+  }
+
   // שלב 2: ראש בראש לאילוצים דינמיים
   const wk = {}; P.forEach(p => wk[p.id] = plan.reduce((n,s)=>n+(s.includes(p.id)?1:0),0));
   const subs = new Set();
@@ -578,7 +598,7 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
 
   // שלב 4: השלמה הוגנת. מי שעבד הרבה פחות מהממוצע (בדרך כלל בגלל אילוצים) נכנס לימים שבהם הוא פנוי,
   // גם אם זה לא סבב שלם. הוא מחליף את מי שעבד הכי הרבה, בתחילת או בסוף הרצף שלו, כדי לא לפצל לו סבב
-  if (st.fillGaps !== false) {
+  if (st.fillGaps !== false && !base) { // עם תכנית מאושרת ההוגנות כבר בתכנית
     const chunk = Math.max(1, st.minChunk || 2);
     const freeD = (pid, k) => !plan[k].includes(pid) && !off(pid, dates[k]) && lock(dates[k], pid) !== 'out';
     const runsOf = (x) => { const r = []; let k = 0; while (k < dates.length) { if (!plan[k].includes(x)) { k++; continue; } let e = k; while (e+1 < dates.length && plan[e+1].includes(x)) e++; r.push([k,e]); k = e+1; } return r; };
@@ -1398,10 +1418,130 @@ function bindPlanner(){
   });
 }
 
+
+// ===== מנוע מתמטי (OR-Tools במאגר פרטי) =====
+// מציג שתי חלופות: המלאה הטובה ביותר, ואם יש לה יתרון של 5% לפחות והשלמה שנבדקה, גם זו עם החוסר המינימלי.
+// כל חלופה עוברת שוב את בדיקת התקינות של האתר. שמירה רק כתכנית נפרדת, בלי קביעות ידניות.
+const SV = {job:null, poll:null, err:'', sel:'full', fill:{}, draft:null, ok:false};
+const ADV = {entries:'פחות כניסות', offCycleEntries:'פחות כניסות מחוץ ליום החילוף', changeDates:'פחות מועדי חילוף', peerGap:'פער קטן יותר בין עמיתים',
+  maxRun:'רצף מקסימלי קצר יותר', oneDayRuns:'פחות ימי עבודה בודדים', belowHomeTarget:'פחות מנוחות קצרות מהיעד', minFullRest:'מנוחה מינימלית ארוכה יותר', onlyCandidate:'אין חלופה מלאה'};
+function svDraft(){
+  if (!SV.draft) { const st = S.settings, on = st.onDays; SV.draft = {min:Math.max(st.min, 12), onDays:on, frames:[on-1, on, on+1].filter(f => f >= 1 && f <= 9), full:4, changes:15}; }
+  return SV.draft;
+}
+function svBoard(alt){
+  const dr = svDraft(), rows = alt.days.map(x => [...x.staff]);
+  Object.entries(SV.fill).forEach(([d, pid]) => { const i = alt.days.findIndex(x => x.d === d); if (i >= 0 && !rows[i].includes(pid)) rows[i].push(pid); });
+  const st = normSettings({...S.settings, min:dr.min, onDays:alt.period || dr.onDays, noPlan:true});
+  const dates = alt.days.map(x => x.d);
+  const R = boardFrom(st, rows, dates, S.constraints, S.locks);
+  const av = availability(st, S.constraints), pp = peerPairs(av, 2);
+  return {R, rows, dates, st, q:quality(R, av, pp, S.constraints, S.locks)};
+}
+function solverHtml(){
+  const dr = svDraft(), j = SV.job, nm = id => esc(person(id)?.name || '?');
+  const head = `<div class="card" style="margin-bottom:16px"><h3>חלופות מהמנוע המתמטי</h3>
+    <p class="muted">המנוע בודק את כל התקופה בבת אחת, כולל אילוצים עתידיים ובעלי תפקידים. החישוב לוקח כמה דקות, ואפשר להמשיך לעבוד בינתיים. ${S.plan ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
+    ${S.plan && audit(compute()).status === 2 ? '<div class="alert" style="margin-bottom:8px"><b>הלוח כבר לא תקין מאז שהתכנית נשמרה</b> (למשל בגלל אילוץ חדש שאין לו מחליף לפי הכללים). מומלץ לחפש חלופות מחדש. ימים שעברו לא ישתנו.</div>' : ''}
+    <div class="row" style="flex-wrap:wrap;gap:10px">
+      <label>אנשים ביום<input type="number" id="svmin" min="1" max="60" value="${dr.min}" style="width:80px"></label>
+      <label>מסגרת<input type="number" id="svon" min="1" max="9" value="${dr.onDays}" style="width:70px"></label>
+      <label>מסגרות לבדיקה<input id="svfr" value="${dr.frames.join(',')}" style="width:90px" dir="ltr"></label>
+      <label>ימי מנוחה מלאים לפחות<input type="number" id="svfull" min="2" max="10" value="${dr.full}" style="width:70px"></label>
+      <label>מועדי חילוף עד<input type="number" id="svch" min="1" max="60" value="${dr.changes}" style="width:70px"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="pri" id="svgo" ${j && ['queued','running'].includes(j.status) ? 'disabled' : ''}>${j && ['queued','running'].includes(j.status) ? 'מחשב… (עד כמה דקות)' : 'חיפוש חלופות'}</button>
+      ${S.plan && isAdmin() ? '<button id="svclear">ביטול התכנית המאושרת</button>' : ''}</div>
+    ${SV.err ? `<div class="alert" style="margin-top:8px">${esc(SV.err)}</div>` : ''}`;
+  if (!j || j.status !== 'done' || !j.result) return head + (j && j.status === 'failed' ? `<div class="alert" style="margin-top:8px">החישוב נכשל: ${esc(j.error || '')}</div>` : '') + '</div>';
+  const res = j.result, alts = [['full', 'א׳ — כיסוי מלא', res.full], ['partial', 'ב׳ — חוסר מינימלי', res.partial]].filter(a => a[2]);
+  if (!alts.length) return head + `<div class="alert" style="margin-top:8px">המנוע לא מצא לוח בהגדרות האלה. ${(res.blockers||[]).length ? `ימים שאין בהם מספיק זמינים: ${res.blockers.map(b => short(b.date)).join(', ')}` : ''}</div></div>`;
+  const cur = compute();
+  const boards = alts.map(([k, lbl, a]) => ({k, lbl, a, b:svBoard(a)}));
+  const diffN = b => S.people.filter(p => b.dates.some((d, i) => b.rows[i].includes(p.id) !== !!cur.days.find(x => x.d === d)?.staff.includes(p.id))).length;
+  const minRest = R => { let m = 99; S.people.forEach(p => spans(R.days.map(x => x.staff.includes(p.id))).gaps.forEach(g => m = Math.min(m, fullRest(g)))); return m === 99 ? '—' : m; };
+  const row = (lbl, f) => `<tr><th>${lbl}</th>${boards.map(x => `<td>${f(x)}</td>`).join('')}</tr>`;
+  const sel = boards.find(x => x.k === SV.sel) || boards[0];
+  const open = (sel.a.shortages || []).filter(g => !SV.fill[g.date]);
+  const au = sel.b.q.au, canSave = isAdmin() && !j.changed && !open.length && au.status < 2;
+  return head + `
+    ${j.changed ? '<div class="alert" style="margin-top:8px"><b>הנתונים השתנו מאז החישוב</b> (אילוצים, אנשים או הגדרות). צריך לחשב מחדש לפני שמירה.</div>' : ''}
+    ${(res.frames||[]).length > 1 ? `<p class="muted" style="margin-top:8px">מסגרות שנבדקו: ${res.frames.map(f => `${f.frame} ימים: ${f.metrics ? `${f.metrics.changeDates} מועדי חילוף, ${f.metrics.entries} כניסות, פער ${f.metrics.peerGap ?? '—'}` : 'לא נמצא לוח מלא'}`).join(' · ')}. נבחרה מסגרת ${res.frame}.</p>` : ''}
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th>${boards.map(x => `<th>${x.lbl}</th>`).join('')}</tr></thead><tbody>
+    ${row('בדיקת התקינות של האתר', x => ['✓ תקין','⚠ טעון אישור','✕ פסול'][x.b.q.status] + (x.a.shortages?.length ? ` (${x.a.shortages.length} ימי חוסר)` : ''))}
+    ${row('מסגרת', x => `${x.a.period} ימים`)}
+    ${row('פער בין עמיתים', x => `${x.b.q.maxGap} — ${gapGrade(x.b.q.maxGap)}`)}
+    ${row('פער מהיעד האישי לפי זמינות', x => x.a.metrics.targetGap ?? '—')}
+    ${row('כניסות', x => x.b.q.travel)}
+    ${row('מועדי חילוף', x => x.b.q.swapDates)}
+    ${row('ימי עבודה בודדים', x => x.a.metrics.oneDayRuns)}
+    ${row('מנוחה מלאה מינימלית', x => minRest(x.b.R))}
+    ${row('רצף מקסימלי', x => x.b.R.maxStint)}
+    ${row('פער שבתות (משקל נמוך)', x => x.b.q.wkGap)}
+    ${row('אנשים שמשתנים מול הלוח הנוכחי', x => diffN(x.b))}
+    ${row('', x => `<button type="button" data-svsel="${x.k}" class="${SV.sel===x.k?'pri':''}">${SV.sel===x.k?'נבחרה':'בחירה'}</button>`)}
+    </tbody></table></div>
+    ${res.partial ? `<p class="muted">היתרון של ב׳ על א׳: ${(res.partial.advantages||[]).map(k => ADV[k] || k).join(', ') || '—'}.</p>` : ''}
+    ${(sel.a.shortages||[]).length ? `<div class="alert" style="margin-top:8px"><b>השלמת החוסרים בחלופה שנבחרה</b><p class="muted">כל אפשרות נבדקה על כל התקופה. האפשרויות לא מצטברות: אחרי כל בחירה כדאי לבדוק את הדוח.</p>
+      ${sel.a.shortages.map(g => `<div style="margin:6px 0"><b>${short(g.date)}</b> חסר אדם אחד: ${SV.fill[g.date] ? `הושלם עם ${nm(SV.fill[g.date])} <button type="button" data-svun="${g.date}">ביטול</button>` :
+        (g.candidates||[]).length ? (g.candidates||[]).slice(0,4).map(c => `<button type="button" data-svfill="${g.date}|${c.id}">${nm(c.id)}</button>`).join(' ') : '<span style="color:var(--badtx)">אין מי שיכול להשלים</span>'}</div>`).join('')}</div>` : ''}
+    ${auditHtml(au)}
+    ${isAdmin() ? `<div class="row" style="margin-top:8px;flex-wrap:wrap">
+      ${au.status === 1 ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svok"> ראיתי את החריגים ואני מאשר</label>' : ''}
+      ${dr.min !== S.settings.min ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svsetmin" checked> לעדכן גם בהגדרות ל-${dr.min} אנשים ביום</label>` : ''}
+      <button class="pri" id="svsave" ${canSave ? '' : 'disabled'}>שמירה כתכנית מאושרת</button></div>
+      ${!canSave ? `<p class="muted">${j.changed ? 'צריך לחשב מחדש.' : open.length ? 'צריך להשלים קודם את כל ימי החוסר.' : au.status === 2 ? 'החלופה פסולה לפי בדיקת התקינות.' : ''}</p>` : ''}` : ''}
+  </div>`;
+}
+function svPoll(){
+  clearTimeout(SV.poll);
+  SV.poll = setTimeout(async () => {
+    try { const dr = svDraft(); const r = await callPlanner('job_status', svPayload(dr)); SV.job = r.job; SV.err = ''; } catch(e) { SV.err = e.message; }
+    if (location.hash === '#forecast') renderForecast();
+    if (SV.job && ['queued','running'].includes(SV.job.status)) svPoll();
+  }, SV.job && ['queued','running'].includes(SV.job.status) ? 10000 : 0);
+}
+function svPayload(dr){
+  return {draft:{min:dr.min, onDays:dr.onDays, minRest:dr.onDays, absoluteMax:S.settings.absoluteMax || 9, start:S.settings.start, days:S.settings.days},
+    options:{frames:dr.frames, minimumFullDays:dr.full, maxChangeDates:dr.changes}};
+}
+function bindSolver(){
+  const dr = svDraft(), g = id => document.getElementById(id);
+  if (!g('svgo')) return;
+  const read = () => { dr.min = +g('svmin').value || dr.min; dr.onDays = +g('svon').value || dr.onDays; dr.full = +g('svfull').value || dr.full; dr.changes = +g('svch').value || dr.changes;
+    dr.frames = g('svfr').value.split(/[ ,]+/).map(Number).filter(f => f >= 1 && f <= 9).slice(0, 3); if (!dr.frames.length) dr.frames = [dr.onDays]; };
+  ['svmin','svon','svfr','svfull','svch'].forEach(id => g(id).onchange = read);
+  g('svgo').onclick = async () => {
+    read(); SV.err = ''; SV.fill = {};
+    const cur = compute(), td = today();
+    const frozen = Object.fromEntries(cur.days.filter(x => x.d < td).map(x => [x.d, x.staff]));
+    try { const r = await callPlanner('start', {...svPayload(dr), frozen, hint: cur.days.map(x => x.staff)}); SV.job = {id:r.job, status:'queued'}; svPoll(); }
+    catch(e) { SV.err = e.message; }
+    renderForecast();
+  };
+  g('svclear')?.addEventListener('click', async () => { try { await callPlanner('plan_clear'); await refresh(); toast('התכנית בוטלה. הלוח מחושב שוב במנוע הרגיל.'); } catch(e) { toast(e.message); } render(); });
+  app.querySelectorAll('[data-svsel]').forEach(b => b.onclick = () => { SV.sel = b.dataset.svsel; SV.fill = {}; renderForecast(); });
+  app.querySelectorAll('[data-svfill]').forEach(b => b.onclick = () => { const [d, pid] = b.dataset.svfill.split('|'); SV.fill[d] = pid; renderForecast(); });
+  app.querySelectorAll('[data-svun]').forEach(b => b.onclick = () => { delete SV.fill[b.dataset.svun]; renderForecast(); });
+  g('svsave')?.addEventListener('click', async () => {
+    const res = SV.job.result, alt = res[SV.sel] || res.full, b = svBoard(alt);
+    if (b.q.au.status === 1 && !g('svok')?.checked) { g('svok')?.focus(); return; }
+    const setMin = g('svsetmin')?.checked;
+    try {
+      await callPlanner('plan_save', {job:SV.job.id, rows:b.dates.map((d, i) => ({d, staff:b.rows[i]})), settings:{min:dr.min, onDays:alt.period || dr.onDays},
+        summary:{status:b.q.status, peerGap:b.q.maxGap, entries:b.q.travel, changeDates:b.q.swapDates, alt:SV.sel}});
+      if (setMin) await withAnnounce('שינוי בלוח: תכנית חדשה', () => act('set_settings', {settings:{...S.settings, min:dr.min}}, () => { S.settings = {...S.settings, min:dr.min}; }));
+      else await refresh();
+      toast('התכנית נשמרה. הלוח מבוסס עליה מעכשיו, ואילוצים חדשים יטופלו ראש בראש.');
+    } catch(e) { toast(e.message); }
+    render();
+  });
+}
+
 function renderForecast(){
   const st = S.settings;
   if (!FC) FC = {onDays:st.onDays, minRest:st.minRest||1, flex:st.flex|0, min:st.min, swapMode:st.swapMode||'weekday', swapDays:[...(st.swapDays||[])], period:st.period||st.onDays, firstLen:st.firstLen||st.period||st.onDays, locks:{}};
-  const fst = {...st, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
+  const fst = {...st, noPlan:true, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
   const locks = {...S.locks, ...FC.locks};
   Object.keys(FC.locks).forEach(k => { if (FC.locks[k] === '') delete locks[k]; });
   const rs = resolveSettings(fst, S.constraints, locks);
@@ -1412,7 +1552,7 @@ function renderForecast(){
   const nLocks = Object.keys(FC.locks).length;
   app.innerHTML = `<h2 style="font-size:clamp(28px,4vw,44px);margin-bottom:6px">חיזוי: מה יקרה אם…</h2>
   <p class="muted" style="margin-bottom:14px">כאן משחקים עם סבבים ושיבוצים בלי לשנות את הלוח האמיתי. רק אחראי רואה את המסך הזה.</p>
-  ${plannerHtml()}
+  ${isAdmin() && PLAN_URL ? solverHtml() : ''}
   <div class="cols" style="margin-bottom:16px">
     <div class="card"><h3>תבנית סבב</h3>
       <div class="chips">${PRESETS.map(([w,h])=>`<button type="button" class="tagb ${FC.onDays===w&&FC.minRest===h?'on':''}" data-pre="${w},${h}">${w} עבודה / ${h} בית</button>`).join('')}</div>
@@ -1452,7 +1592,8 @@ function renderForecast(){
   document.getElementById('fclr')?.addEventListener('click', () => { FC.locks = {}; renderForecast(); });
   document.getElementById('freset').onclick = () => { FC = null; fcDay = null; renderForecast(); };
   if (fcDay) bindDayDetail(fcDay, map, fcCtx(), renderForecast);
-  bindPlanner();
+  bindSolver();
+  if (isAdmin() && PLAN_URL && SV.job === null && !SV.poll) { SV.poll = 1; svPoll(); }
   document.getElementById('fapply').onclick = () => {
     const next = {...S.settings, onDays:FC.onDays, minRest:FC.minRest, flex:FC.flex, min:FC.min, swapMode:FC.swapMode, swapDays:FC.swapDays, period:FC.period, firstLen:FC.firstLen};
     const lk = {...FC.locks};
