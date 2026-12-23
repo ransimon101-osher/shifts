@@ -262,7 +262,7 @@ const isAdmin = () => { const u = me(); return !!u && (u.admin || u.name === S.m
 
 // ===== שכבת שרת =====
 async function call(action, payload = {}){
-  const r = await fetch(API_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({action, token, ...payload})});
+  const r = await fetch(API_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({action, token, ...payload})}).catch(() => { throw new Error('לא התקבלה תשובה מהשרת.'); });
   let j = {}; try { j = await r.json(); } catch(e){}
   if (!r.ok || j.error) {
     if (j.relogin) { token = null; try { localStorage.removeItem(TKEY); } catch(e){} S.user = null; }
@@ -283,15 +283,39 @@ async function refresh(){
   try { S.wishes = (await callPlanner('wish_list')).wishes; } catch(e) { /* רשימת הבקשות תיטען ברענון הבא */ }
 }
 const PLAN_URL = API_URL ? API_URL.replace(/\/api$/, '/planner') : '';
-async function callPlanner(action, payload = {}){
+function callPlanner(action, payload = {}){
+  return ['plan_get','wish_list','job_status'].includes(action) ? callPlanner1(action, payload) : once('p:' + action + JSON.stringify(payload), () => callPlanner1(action, payload));
+}
+async function callPlanner1(action, payload = {}){
   if (!PLAN_URL) throw new Error('המנוע המתמטי זמין רק באתר המחובר');
-  const r = await fetch(PLAN_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({action, token, ...payload})});
+  const r = await fetch(PLAN_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({action, token, ...payload})}).catch(() => { throw new Error('לא התקבלה תשובה מהשרת.'); });
   let j = {}; try { j = await r.json(); } catch(e){}
   if (!r.ok || j.error) throw new Error(j.error || 'שגיאת חיבור למנוע');
   return j;
 }
 // פעולה: בשרת אם מחובר, אחרת מקומית
-async function act(action, payload, local){
+// ===== נעילת שמירה =====
+// הכפתור שהפעיל שמירה ננעל מיד ומציג "שומר..." עד לתשובת השרת. פעולה זהה שכבר בדרך לשרת לא נשלחת שוב.
+let trigBtn = null; const inflight = new Map();
+document.addEventListener('click', e => { trigBtn = e.target.closest?.('button') || null; }, true);
+document.addEventListener('submit', e => { trigBtn = e.submitter || e.target.querySelector('button.pri, button:not([type="button"])'); }, true);
+function lockBtn(b){
+  if (!b || !b.isConnected || b.dataset.saving) return () => {};
+  const html = b.innerHTML; b.dataset.saving = '1'; b.disabled = true; b.setAttribute('aria-busy', 'true');
+  if (b.textContent.trim().length > 2) b.textContent = 'שומר...';
+  return () => { delete b.dataset.saving; b.disabled = false; b.removeAttribute('aria-busy'); b.innerHTML = html; };
+}
+function once(key, fn){
+  if (inflight.has(key)) return inflight.get(key);
+  const unlock = lockBtn(trigBtn), p = (async () => { try { return await fn(); } finally { inflight.delete(key); unlock(); } })();
+  inflight.set(key, p); return p;
+}
+function act(action, payload, local, opt){
+  if (['tour_done','set_skin'].includes(action)) return act1(action, payload, local, opt);
+  const {impact, ...same} = payload || {};
+  return once(action + JSON.stringify(same), () => act1(action, payload, local, opt));
+}
+async function act1(action, payload, local, opt = {}){
   if (PREVIEW) { if (['tour_done','set_skin'].includes(action)) { if (local) local(); return {}; }
     toast('זו תצוגה מקדימה לבדיקה: שינויים בנתונים החיים חסומים כאן.'); throw new Error('preview'); }
   try {
@@ -299,7 +323,7 @@ async function act(action, payload, local){
     if (ONLINE) { res = await call(action, payload); await refresh(); }
     else { res = local ? local() : {}; save(); sugCache = null; }
     return res || {};
-  } catch(e) { toast(e.message); render(); throw e; }
+  } catch(e) { if (!opt.quiet) { toast(e.message); render(); } throw e; }
 }
 function toast(msg){
   openDlg(`<div style="display:grid;gap:12px"><p>${esc(msg)}</p><button class="pri" id="tx">סגירה</button></div>`);
@@ -483,7 +507,10 @@ const compute = (st = S.settings, cons = S.constraints, locks = S.locks) => comp
 function computeRaw(st, cons = S.constraints, locksIn = S.locks){
   const P = S.people;
   const covers = makeCovers(st), slots = slotList(st);
-  const approved = cons.filter(c => c.status === 'approved');
+  // אילוץ כפול נספר פעם אחת, כדי שלא ישפיע פעמיים על ההחלפות וההוגנות
+  const once1 = new Set(), approved = cons.filter(c => c.status === 'approved')
+    .sort((a,b)=>(a.created||'').localeCompare(b.created||'') || String(a.id).localeCompare(String(b.id)))
+    .filter(c => { const k = [c.pid, c.from, c.to, c.kind].join('|'); return !once1.has(k) && once1.add(k); });
   // שמירה על מסגרת הסבב: אילוץ קשיח שקצר מסבב לא מזיז את הסבב. האדם נשאר בקבוצה שלו ומקבל מחליף רק לימים של האילוץ
   const clen = c => Math.round((pd(c.to) - pd(c.from)) / 864e5) + 1;
   const keepFrame = st.keepFrame !== false;
@@ -957,7 +984,8 @@ function renderLogin(){
   document.getElementById('login').onsubmit = async e => {
     e.preventDefault();
     const name = document.getElementById('lname').value.trim(), code = document.getElementById('lcode').value.trim();
-    const err = document.getElementById('lerr');
+    const err = document.getElementById('lerr'), btn = e.target.querySelector('button');
+    if (btn.disabled) return; btn.disabled = true;
     try {
       if (ONLINE) {
         const j = await call('login', {name, code, preview: PREVIEW});
@@ -969,7 +997,7 @@ function renderLogin(){
         S.user = p.id; save();
       }
       location.hash = 'board'; render(); maybeTour();
-    } catch(ex) { err.textContent = ex.message; err.hidden = false; }
+    } catch(ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
   };
 }
 
@@ -1778,7 +1806,8 @@ function constraintForm(ex){
     ${ex?'':`<div id="clist" class="chips"></div><button type="button" id="cmore" class="padd" style="justify-self:start">+ הוספת עוד אילוץ לאותה הגשה</button>`}
     <label>סוג<select id="ck"><option value="hard">קשיח, ידוע מראש (נכנס לתכנון הסבב)</option><option value="dynamic">דינמי, קרה עכשיו (מחליף ראש בראש, שאר הלוח לא זז)</option></select></label>
     <label>הסבר קצר<input id="cn" maxlength="120" value="${esc(ex?.note||'')}"></label>
-    <div class="row"><button class="pri">${ex?'שמירה':(S.settings.live?'שליחה לאישור':'שמירה')}</button><button type="button" id="cx">ביטול</button></div>
+    <div id="cerr" class="alert" role="alert" hidden></div>
+    <div class="row"><button class="pri" id="csave">${ex?'שמירה':(S.settings.live?'שליחה לאישור':'שמירה')}</button><button type="button" id="cx">ביטול</button></div>
   </form>`);
   if (ex) document.getElementById('ck').value = ex.kind || 'hard';
   const $v = id => document.getElementById(id).value;
@@ -1810,32 +1839,52 @@ function constraintForm(ex){
   document.getElementById('cmore')?.addEventListener('click', () => { const r = range(); if (!valid(r)) { prev(); return; }
     batch.push(r); drawList(); ['sd','stt','ed','et'].forEach(id => document.getElementById(id).value = ''); prev(); });
   document.getElementById('cx').onclick = () => dlg.close();
-  document.getElementById('cf').onsubmit = async e => {
+  let saving = false;
+  const form = document.getElementById('cf');
+  // נעילה לכל משך השמירה, גם כשיש כמה אילוצים בהגשה אחת. בתקלה הטופס נשאר פתוח ואפשר לשלוח שוב בלי ליצור כפילות
+  const guarded = async fn => {
+    if (saving) return; saving = true;
+    const unlock = lockBtn(document.getElementById('csave')), err = document.getElementById('cerr'); err.hidden = true;
+    try { await fn(); }
+    catch(x) { if (form.isConnected && S.user) { err.hidden = false; err.textContent = x.message + ' אפשר לנסות שוב: אילוץ שכבר נשמר לא יתווסף פעם נוספת.'; } else { toast(x.message); render(); } }
+    finally { saving = false; unlock(); }
+  };
+  form.onsubmit = async e => {
     e.preventDefault();
+    if (saving) return;
     let r = range();
     if (!valid(r)) { if (ex || !batch.length || $v('sd') || $v('ed')) { prev(); return; } r = null; }
     const kind = document.getElementById('ck').value, note = document.getElementById('cn').value.trim();
     if (ex) {
       const upd = {from:r.from, to:r.to, leave:r.leave, ret:r.ret, kind, note};
       const imp = impactText(impact({...ex, ...upd}));
-      dlg.close();
-      const run = () => act('edit', {id:ex.id, ...upd, impact:imp}, () => { Object.assign(S.constraints.find(c=>c.id===ex.id), upd, (isAdmin()||!S.settings.live)?{}:{status:'pending'}); });
-      if (isAdmin()) await withAnnounce('שינוי אילוץ של '+person(ex.pid)?.name, run); else { await run(); render(); }
-      return;
+      return guarded(async () => {
+        const run = async () => { await act('edit', {id:ex.id, ...upd, impact:imp}, () => { Object.assign(S.constraints.find(c=>c.id===ex.id), upd, (isAdmin()||!S.settings.live)?{}:{status:'pending'}); }, {quiet:true}); dlg.close(); };
+        if (isAdmin()) await withAnnounce('שינוי אילוץ של '+person(ex.pid)?.name, run); else { await run(); render(); }
+      });
     }
     const all = [...batch, ...(r ? [r] : [])];
     const pid = isAdmin() ? document.getElementById('cp').value : S.user;
-    for (const x of all) {
-      const c = {id:uid(), pid, from:x.from, to:x.to, leave:x.leave, ret:x.ret, kind, note, status:S.settings.live?'pending':'approved', created:today()};
-      await act('submit', {pid, from:x.from, to:x.to, leave:x.leave, ret:x.ret, kind, note, impact:impactText(impact(c))}, () => { S.constraints.push(c); });
-    }
-    submitted(all.length);
+    return guarded(async () => {
+      let added = 0;
+      for (const x of all) {
+        const c = {id:uid(), pid, from:x.from, to:x.to, leave:x.leave, ret:x.ret, kind, note, status:S.settings.live?'pending':'approved', created:today()};
+        const res = await act('submit', {pid, from:x.from, to:x.to, leave:x.leave, ret:x.ret, kind, note, impact:impactText(impact(c))}, () => {
+          if (S.constraints.some(o => o.status !== 'rejected' && ['pid','from','to','leave','ret','kind'].every(k => (o[k]||'') === (c[k]||'')))) return {dup:true};
+          S.constraints.push(c); }, {quiet:true});
+        if (!res.dup) added++;
+      }
+      submitted(added, all.length - added);
+    });
   };
 }
-function submitted(n){
+function submitted(n, dup = 0){
   const live = S.settings.live;
+  const dupMsg = dup ? `${dup>1?dup+' אילוצים זהים כבר היו קיימים ולא נוספו':'אילוץ זהה כבר היה קיים ולא נוסף'} שוב. כדי לשנות את ההסבר או את המועדים, ערכו את הקיים.` : '';
+  if (!n) { toast(dupMsg); render(); return; }
   openDlg(`<div style="display:grid;gap:12px"><h3 style="font-size:24px">${live?(n>1?n+' בקשות נשלחו':'הבקשה נשלחה'):(n>1?n+' אילוצים נשמרו':'האילוץ נשמר')}</h3>
     <p class="muted">${live?(ONLINE?'אחראי השיבוץ קיבל הודעה בטלגרם.':'אחראי השיבוץ יראה אותן בלשונית הבקשות.')+' אחרי האישור הלוח יתעדכן לכולם.':'אנחנו בטרום סבב, אז האילוצים אושרו אוטומטית והלוח כבר חושב מחדש.'}</p>
+    ${dupMsg?`<p class="muted">${dupMsg}</p>`:''}
     <div class="row"><button class="pri" id="cx">סגירה</button><button id="cagain">הגשת אילוץ נוסף</button></div></div>`);
   document.getElementById('cx').onclick = () => { dlg.close(); render(); };
   document.getElementById('cagain').onclick = () => { render(); constraintForm(); };
@@ -1860,8 +1909,9 @@ function wishesHtml(){
 }
 async function wishCall(action, payload, local){
   if (!PLAN_URL) { local(); save(); return; }
-  await callPlanner(action, payload);
+  const res = await callPlanner(action, payload);
   S.wishes = (await callPlanner('wish_list')).wishes;
+  return res;
 }
 function wishForm(){
   const adm = isAdmin();
@@ -1880,14 +1930,18 @@ function wishForm(){
   dlg.querySelectorAll('[data-wm]').forEach(b => b.onclick = () => { mode = b.dataset.wm; dlg.querySelectorAll('[data-wm]').forEach(x => x.classList.toggle('on', x === b)); g('wdates').hidden = mode !== 'dates'; g('wrot').hidden = mode !== 'rotation'; });
   dlg.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { strength = b.dataset.ws; dlg.querySelectorAll('[data-ws]').forEach(x => x.classList.toggle('on', x === b)); });
   g('wc').onclick = () => dlg.close();
-  g('wf').onsubmit = async e => { e.preventDefault();
+  let saving = false;
+  g('wf').onsubmit = async e => { e.preventDefault(); if (saving) return;
+    const btn = g('wf').querySelector('button.pri');
     const w = {pid: adm ? g('wp').value : S.user, strength, note: g('wn').value.trim()};
     if (mode === 'dates') { w.from = g('wfrom').value; w.to = g('wto').value || w.from;
       if (!w.from || w.to < w.from) { g('werr').hidden = false; g('werr').textContent = 'צריך לבחור תאריכים'; return; } }
     else w.rotation = +g('wr').value;
-    try { await wishCall('wish_add', w, () => { (S.wishes = S.wishes || []).push({...w, id:'w'+Date.now(), status: strength === 'must' && !adm ? 'pending' : 'approved'}); });
-      dlg.close(); renderRequests(); }
-    catch(err) { g('werr').hidden = false; g('werr').textContent = err.message; }
+    saving = true; const unlock = lockBtn(btn);
+    try { const res = await wishCall('wish_add', w, () => { (S.wishes = S.wishes || []).push({...w, id:'w'+Date.now(), status: strength === 'must' && !adm ? 'pending' : 'approved'}); });
+      dlg.close(); renderRequests(); if (res?.dup) toast('בקשה זהה כבר קיימת, ולכן היא לא נוספה שוב.'); }
+    catch(err) { if (g('werr')) { g('werr').hidden = false; g('werr').textContent = err.message; } else toast(err.message); }
+    finally { saving = false; unlock(); }
   };
 }
 function bindWishes(){

@@ -130,9 +130,14 @@ async function handle(b: any) {
     case "start": {
       const me = await admin(b.token);
       const { data: busy } = await db.from("plan_jobs").select("id, created_at").in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 15 * 60e3).toISOString());
-      if (busy?.length) fail("כבר יש חישוב פעיל. התוצאה תגיע בעוד כמה דקות.");
+      const BUSY = "כבר יש חישוב פעיל. התוצאה תגיע בעוד כמה דקות.";
+      if (busy?.length) fail(BUSY);
       const { input, hash } = await buildInput(b);
+      // חישוב שנתקע נסגר, ואז האינדקס plan_jobs_one_active מבטיח שרק בקשה אחת נפתחת גם כששתיים מגיעות יחד
+      await db.from("plan_jobs").update({ status: "failed", error: "החישוב לא הסתיים בזמן", input: null, finished_at: new Date().toISOString() })
+        .in("status", ["queued", "running"]).lt("created_at", new Date(Date.now() - 15 * 60e3).toISOString());
       const { data: j, error } = await db.from("plan_jobs").insert({ created_by: me.id, input, input_hash: hash }).select("id").single();
+      if (error?.code === "23505") fail(BUSY);
       if (error) throw error;
       try { await dispatch(j.id); } catch (e) {
         await db.from("plan_jobs").update({ status: "failed", error: (e as Error).message, input: null, finished_at: new Date().toISOString() }).eq("id", j.id);
@@ -187,8 +192,15 @@ async function handle(b: any) {
         if (!isDate(r.d) || !Array.isArray(r.staff) || !r.staff.every((x: any) => ids.has(x)) || new Set(r.staff).size !== r.staff.length) fail("תכנית לא תקינה");
         if (r.staff.length < min) fail("אי אפשר לשמור תכנית עם חוסר באיוש. צריך להשלים קודם.");
       }
-      await db.from("plans").update({ active: false }).eq("active", true);
+      // שמירה חוזרת של אותה תכנית לא יוצרת תכנית נוספת
+      const flat = (r: any) => JSON.stringify((r ?? []).map((x: any) => [x.d, x.staff]));
+      const active = async () => (await db.from("plans").select("id, rows, settings").eq("active", true).maybeSingle()).data;
+      const same = (a: any) => !!a && a.settings?.min === min && flat(a.rows) === flat(rows);
+      const prev = await active();
+      if (same(prev)) return { ok: true };
+      if (prev) await db.from("plans").update({ active: false }).eq("id", prev.id);
       const { error } = await db.from("plans").insert({ approved_by: me.id, job_id: isUuid(b.job) ? b.job : null, settings: { min, onDays: int(s.onDays, 1, 9, "מסגרת"), start: rows[0].d, days: rows.length }, rows, summary: b.summary ?? null });
+      if (error?.code === "23505") { if (same(await active())) return { ok: true }; fail("תכנית אחרת נשמרה באותו זמן. רעננו ובדקו את הלוח."); }
       if (error) throw error;
       return { ok: true };
     }
@@ -212,9 +224,13 @@ async function handle(b: any) {
         status: strength === "must" && !adm ? "pending" : "approved" };
       if (b.rotation !== undefined && b.rotation !== null) row.rotation = int(b.rotation, 1, 20, "סבב");
       else { if (!isDate(b.from) || !isDate(b.to) || b.to < b.from) fail("תאריכים לא תקינים"); row.from_date = b.from; row.to_date = b.to; }
+      // בקשה זהה שכבר קיימת (ולא נדחתה) לא נוספת שוב, ולא נשלחת עליה הודעה. מאחור יש אינדקס ייחודי wishes_no_dup
+      const { data: mine } = await db.from("wishes").select("id, from_date, to_date, rotation, strength").eq("person_id", pid).neq("status", "rejected");
+      if ((mine ?? []).some((w: any) => ["from_date", "to_date", "rotation", "strength"].every((k) => (w[k] ?? null) === (row[k] ?? null)))) return { ok: true, dup: true };
       const { count } = await db.from("wishes").select("id", { count: "exact", head: true }).eq("person_id", pid);
       if ((count ?? 0) >= 20) fail("אפשר עד 20 בקשות לאדם");
       const { error } = await db.from("wishes").insert(row);
+      if (error?.code === "23505") return { ok: true, dup: true };
       if (error) fail("שמירה נכשלה");
       if (row.status === "pending" && BOT) {
         const { data: admins } = await db.from("people").select("telegram_chat_id, admin, name").not("telegram_chat_id", "is", null);
@@ -236,7 +252,8 @@ async function handle(b: any) {
     case "wish_decide": {
       const me = await admin(b.token); noPreview(me);
       if (!isUuid(b.id) || !["approved", "rejected"].includes(b.status)) fail("בקשה לא תקינה");
-      await db.from("wishes").update({ status: b.status, decided_by: me.id }).eq("id", b.id);
+      const { error } = await db.from("wishes").update({ status: b.status, decided_by: me.id }).eq("id", b.id);
+      if (error) fail(error.code === "23505" ? "כבר קיימת בקשה זהה פעילה" : "שמירה נכשלה");
       return { ok: true };
     }
     case "check": {

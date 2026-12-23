@@ -84,6 +84,14 @@ async function notifyAdmins(c: any, p: any, impact: string, edited = false) {
   }
 }
 
+// אילוץ זהה שכבר קיים (אותו אדם, ימים, שעות וסוג, ולא נדחה). מונע כפילות מלחיצות חוזרות ומשליחה חוזרת אחרי תקלת תקשורת.
+// מאחוריו יש גם אינדקס ייחודי במסד (constraints_no_dup), שתופס בקשות שמגיעות בדיוק יחד.
+const DUP = "23505";
+async function sameConstraint(f: any, exceptId?: string) {
+  const { data } = await db.from("constraints").select("*").eq("person_id", f.person_id).eq("from_date", f.from_date).eq("to_date", f.to_date).eq("kind", f.kind).neq("status", "rejected").order("created_at");
+  return (data ?? []).find((c: any) => c.id !== exceptId && (c.leave_at ?? "") === (f.leave_at ?? "") && (c.return_at ?? "") === (f.return_at ?? "")) ?? null;
+}
+
 // ---------- פעולות מהאתר ----------
 async function handle(b: any) {
   const a = b.action;
@@ -145,12 +153,17 @@ async function handle(b: any) {
       if (!isDate(b.from) || !isDate(b.to) || b.to < b.from) fail("תאריכים לא תקינים");
       const kind = b.kind === "dynamic" ? "dynamic" : "hard";
       const live = await isLive();
-      const { data: c, error } = await db.from("constraints").insert({
+      const row = {
         person_id: pid, from_date: b.from, to_date: b.to, kind, note: String(b.note ?? "").slice(0, 200),
         status: live ? "pending" : "approved",
         leave_at: isAt(b.leave) ? b.leave : null, return_at: isAt(b.ret) ? b.ret : null,
-      }).select().single();
+      };
+      const old = await sameConstraint(row);
+      if (old) return { id: old.id, status: old.status, dup: true };
+      const { data: c, error } = await db.from("constraints").insert(row).select().single();
+      if (error?.code === DUP) { const x = await sameConstraint(row); if (x) return { id: x.id, status: x.status, dup: true }; }
       if (error) fail("שמירה נכשלה");
+      // הודעה נשלחת רק על רשומה שנוצרה עכשיו
       if (live) {
         const { data: p } = await db.from("people").select("*").eq("id", pid).single();
         await notifyAdmins(c, p, String(b.impact ?? "").slice(0, 300));
@@ -174,7 +187,20 @@ async function handle(b: any) {
       if (!admin && (old.person_id !== me.id || (live && old.status !== "pending"))) fail("אפשר לשנות רק בקשה ממתינה שלך. לשינוי אילוץ שאושר פנה לאחראי.");
       const upd = { from_date: b.from, to_date: b.to, kind: b.kind === "dynamic" ? "dynamic" : "hard", note: String(b.note ?? "").slice(0, 200),
         leave_at: isAt(b.leave) ? b.leave : null, return_at: isAt(b.ret) ? b.ret : null };
-      const { data: c } = await db.from("constraints").update(upd).eq("id", b.id).select().single();
+      const isNow = (r: any) => !!r && Object.entries(upd).every(([k, v]) => (r[k] ?? null) === v);
+      if (isNow(old)) return { ok: true }; // שליחה חוזרת של אותה עריכה: אין מה לשנות ואין הודעה נוספת
+      if (old.status !== "rejected" && await sameConstraint({ ...upd, person_id: old.person_id }, old.id)) fail("כבר קיים אילוץ זהה לעובד הזה");
+      // מעדכנים רק אם השורה לא השתנתה מאז שנקראה, כך שמשתי עריכות זהות שמגיעות יחד רק אחת מתבצעת ושולחת הודעה
+      let q = db.from("constraints").update(upd).eq("id", b.id).eq("from_date", old.from_date).eq("to_date", old.to_date).eq("kind", old.kind).eq("note", old.note).eq("status", old.status);
+      q = old.leave_at === null ? q.is("leave_at", null) : q.eq("leave_at", old.leave_at);
+      q = old.return_at === null ? q.is("return_at", null) : q.eq("return_at", old.return_at);
+      const { data: c, error } = await q.select().maybeSingle();
+      if (error) fail(error.code === DUP ? "כבר קיים אילוץ זהה לעובד הזה" : "שמירה נכשלה");
+      if (!c) {
+        const { data: cur } = await db.from("constraints").select("*").eq("id", b.id).maybeSingle();
+        if (isNow(cur)) return { ok: true };
+        fail("האילוץ השתנה בינתיים. רעננו ונסו שוב.");
+      }
       if (!admin && live) {
         const { data: p } = await db.from("people").select("*").eq("id", c.person_id).single();
         await notifyAdmins(c, p, String(b.impact ?? "").slice(0, 300), true);
@@ -206,7 +232,8 @@ async function handle(b: any) {
     case "decide": {
       needAdmin(me);
       if (!["approved", "rejected", "pending"].includes(b.status)) fail("סטטוס לא תקין");
-      await db.from("constraints").update({ status: b.status, decided_by: me.id }).eq("id", b.id);
+      const { error } = await db.from("constraints").update({ status: b.status, decided_by: me.id }).eq("id", b.id);
+      if (error) fail(error.code === DUP ? "כבר קיים אילוץ זהה פעיל לעובד הזה" : "שמירה נכשלה");
       return { ok: true };
     }
 
@@ -321,8 +348,12 @@ async function telegram(u: any) {
   const { data: p } = await db.from("people").select("*").eq("telegram_chat_id", q.from.id).maybeSingle();
   if (!adminOf(p)) return tg("answerCallbackQuery", { callback_query_id: q.id, text: "אין לך הרשאה לאשר", show_alert: true });
   const status = kind === "a" ? "approved" : "rejected";
-  const { data: c } = await db.from("constraints").update({ status, decided_by: p.id }).eq("id", id).select().maybeSingle();
-  if (!c) return tg("answerCallbackQuery", { callback_query_id: q.id, text: "הבקשה כבר לא קיימת", show_alert: true });
+  // לחיצה חוזרת, או בקשה שכבר טופלה באותו אופן: בלי עדכון ובלי הודעה נוספת
+  const { data: c, error } = await db.from("constraints").update({ status, decided_by: p.id }).eq("id", id).neq("status", status).select().maybeSingle();
+  if (!c) {
+    const { data: cur } = await db.from("constraints").select("id").eq("id", id).maybeSingle();
+    return tg("answerCallbackQuery", { callback_query_id: q.id, text: error ? "כבר קיים אילוץ זהה פעיל לעובד הזה" : cur ? "הבקשה כבר טופלה" : "הבקשה כבר לא קיימת", show_alert: true });
+  }
   await tg("answerCallbackQuery", { callback_query_id: q.id, text: status === "approved" ? "אושר, הלוח מתעדכן" : "נדחה" });
   await tg("editMessageText", {
     chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: "HTML",
