@@ -28,3 +28,18 @@ create unique index if not exists plans_one_active on plans (active) where activ
 
 -- זמינות גמישה: מצב ('full' | 'weekend1') והערה חופשית
 alter table people add column if not exists availability jsonb not null default '{"mode":"full","note":""}';
+
+-- בקשות חיוביות לשיבוץ: תאריכים או סבב לפי מספר. העדפה (pref) או מחייב (must, באישור אחראי)
+create table if not exists wishes (
+  id uuid primary key default gen_random_uuid(),
+  person_id uuid not null references people(id) on delete cascade,
+  from_date date, to_date date, rotation int check (rotation between 1 and 20),
+  strength text not null default 'pref' check (strength in ('pref','must')),
+  note text not null default '',
+  status text not null default 'approved' check (status in ('pending','approved','rejected')),
+  created_by uuid references people(id) on delete set null,
+  decided_by uuid references people(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check ((rotation is not null and from_date is null and to_date is null) or (rotation is null and from_date is not null and to_date >= from_date))
+);
+alter table wishes enable row level security;

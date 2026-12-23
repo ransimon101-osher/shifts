@@ -34,11 +34,12 @@ async function admin(token: unknown) { const p = await who(token); if (!adminOf(
 
 // בקשה למנוע: נבנית מהמסד. מהדפדפן מגיעים רק מספרים להגדרות הטיוטה, וימי עבר (מזהים בלבד)
 async function buildInput(b: any) {
-  const [{ data: st }, { data: people }, { data: cons }, { data: locks }] = await Promise.all([
+  const [{ data: st }, { data: people }, { data: cons }, { data: locks }, { data: wishes }] = await Promise.all([
     db.from("settings").select("data").eq("id", 1).maybeSingle(),
     db.from("people").select("id, roles, availability"),
     db.from("constraints").select("person_id, from_date, to_date, status").in("status", ["approved", "pending"]),
     db.from("locks").select("day, person_id, mode"),
+    db.from("wishes").select("id, person_id, from_date, to_date, rotation, strength").eq("status", "approved"),
   ]);
   const s: any = st?.data ?? {}, d = b.draft ?? {};
   const start = isDate(d.start) ? d.start : s.start;
@@ -71,6 +72,9 @@ async function buildInput(b: any) {
     people: (people ?? []).map((p: any) => ({ id: p.id, roles: p.roles ?? [], weekendOnly: p.availability?.mode === "weekend1" })),
     constraints: (cons ?? []).map((c: any) => ({ pid: c.person_id, from: c.from_date, to: c.to_date, status: c.status })),
     locks: Object.fromEntries((locks ?? []).map((l: any) => [`${l.day}|${l.person_id}`, l.mode])),
+    wishes: (wishes ?? []).filter((w: any) => ids.has(w.person_id)).map((w: any) => w.rotation
+      ? { id: w.id, pid: w.person_id, strength: w.strength, rotation: w.rotation }
+      : { id: w.id, pid: w.person_id, strength: w.strength, from: w.from_date, to: w.to_date }),
   };
   const { hint: _h, ...forHash } = input;
   return { input, hash: await sha(JSON.stringify(forHash)) };
@@ -161,6 +165,48 @@ async function handle(b: any) {
       await who(b.token);
       const { data } = await db.from("plans").select("created_at, settings, rows, summary").eq("active", true).maybeSingle();
       return { plan: data ?? null };
+    }
+    case "wish_list": {
+      const me = await who(b.token);
+      let q = db.from("wishes").select("id, person_id, from_date, to_date, rotation, strength, note, status, created_at").order("created_at");
+      if (!adminOf(me)) q = q.eq("person_id", me.id);
+      const { data } = await q;
+      return { wishes: (data ?? []).map((w: any) => ({ id: w.id, pid: w.person_id, from: w.from_date, to: w.to_date, rotation: w.rotation, strength: w.strength, note: w.note, status: w.status })) };
+    }
+    case "wish_add": {
+      const me = await who(b.token), adm = adminOf(me);
+      const pid = adm && isUuid(b.pid) ? b.pid : me.id;
+      const strength = b.strength === "must" ? "must" : "pref";
+      const row: any = { person_id: pid, strength, note: String(b.note ?? "").slice(0, 200), created_by: me.id,
+        status: strength === "must" && !adm ? "pending" : "approved" };
+      if (b.rotation !== undefined && b.rotation !== null) row.rotation = int(b.rotation, 1, 20, "סבב");
+      else { if (!isDate(b.from) || !isDate(b.to) || b.to < b.from) fail("תאריכים לא תקינים"); row.from_date = b.from; row.to_date = b.to; }
+      const { count } = await db.from("wishes").select("id", { count: "exact", head: true }).eq("person_id", pid);
+      if ((count ?? 0) >= 20) fail("אפשר עד 20 בקשות לאדם");
+      const { error } = await db.from("wishes").insert(row);
+      if (error) fail("שמירה נכשלה");
+      if (row.status === "pending" && BOT) {
+        const { data: admins } = await db.from("people").select("telegram_chat_id, admin, name").not("telegram_chat_id", "is", null);
+        const { data: p } = await db.from("people").select("name").eq("id", pid).maybeSingle();
+        const when = row.rotation ? `הסבב ה-${row.rotation}` : `${row.from_date}${row.to_date !== row.from_date ? " – " + row.to_date : ""}`;
+        for (const a of (admins ?? []).filter((a: any) => a.admin || a.name === MAIN_ADMIN))
+          await fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ chat_id: a.telegram_chat_id, text: `בקשה מחייבת לשיבוץ: ${p?.name} מבקש לעבוד ב${when}. אפשר לאשר או לדחות במסך האילוצים.` + (APP_URL ? `\n${APP_URL}#requests` : "") }) }).catch(() => {});
+      }
+      return { ok: true };
+    }
+    case "wish_cancel": {
+      const me = await who(b.token);
+      if (!isUuid(b.id)) fail("בקשה לא תקינה");
+      if (adminOf(me)) await db.from("wishes").delete().eq("id", b.id);
+      else await db.from("wishes").delete().eq("id", b.id).eq("person_id", me.id).or("status.eq.pending,strength.eq.pref");
+      return { ok: true };
+    }
+    case "wish_decide": {
+      const me = await admin(b.token);
+      if (!isUuid(b.id) || !["approved", "rejected"].includes(b.status)) fail("בקשה לא תקינה");
+      await db.from("wishes").update({ status: b.status, decided_by: me.id }).eq("id", b.id);
+      return { ok: true };
     }
     case "check": {
       // בדיקת חיבור בלבד: כן/לא, בלי פרטים

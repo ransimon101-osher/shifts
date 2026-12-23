@@ -273,7 +273,7 @@ async function refresh(){
   const k = JSON.stringify([j.people, j.constraints, j.locks, j.settings]);
   if (k !== lastKey) { sugCache = null; lastKey = k; }
   S = {...S, people:j.people, constraints:j.constraints, locks:j.locks, settings:normSettings(j.settings), user:j.me, main:j.main};
-  try { const pj = await callPlanner('plan_get'); const pk = JSON.stringify(pj.plan); if (pk !== JSON.stringify(S.plan||null)) sugCache = null; S.plan = pj.plan; } catch(e) { /* בלי תכנית: הלוח מחושב כרגיל */ }
+  try { const pj = await callPlanner('plan_get'); const pk = JSON.stringify(pj.plan); if (pk !== JSON.stringify(S.plan||null)) sugCache = null; S.plan = pj.plan; S.wishes = (await callPlanner('wish_list')).wishes; } catch(e) { /* בלי תכנית: הלוח מחושב כרגיל */ }
 }
 const PLAN_URL = API_URL ? API_URL.replace(/\/api$/, '/planner') : '';
 async function callPlanner(action, payload = {}){
@@ -1481,6 +1481,10 @@ function solverHtml(){
     ${row('אנשים שמשתנים מול הלוח הנוכחי', x => diffN(x.b))}
     ${row('', x => `<button type="button" data-svsel="${x.k}" class="${SV.sel===x.k?'pri':''}">${SV.sel===x.k?'נבחרה':'בחירה'}</button>`)}
     </tbody></table></div>
+    ${(sel.a.wishes||[]).length ? (() => { const ws = sel.a.wishes, ok = ws.filter(w => w.fulfilled).length;
+      const why = {blocked:'כל הימים חסומים באילוץ מאושר או כבר עברו', principles:'לא התאפשר בלי לפגוע בכיסוי, במנוחה, בתקרה או בהוגנות'};
+      return `<div class="alert ${ok === ws.length ? 'good' : 'warn'}" style="margin-top:8px"><b>בקשות לשיבוץ: ${ok} מתוך ${ws.length} התממשו</b>${res.mustRelaxed ? '<div>לא היה אפשר לקיים את כל הבקשות המחייבות יחד, ולכן הן נבדקו כהעדפות חזקות.</div>' : ''}
+        ${ws.filter(w => !w.fulfilled).map(w => `<div>${esc(person(w.pid)?.name || '?')} · ${w.rotation ? 'הסבב ה-' + w.rotation + ' (' + short(w.dates[0]) + '–' + short(w.dates[w.dates.length-1]) + ')' : short(w.dates[0]) + (w.dates.length > 1 ? '–' + short(w.dates[w.dates.length-1]) : '')} · ${w.strength === 'must' ? 'מחייב' : 'העדפה'}: ${w.worked} מתוך ${w.needed} ימים. ${why[w.reason] || ''}${w.blocked ? ` (${w.blocked} ימים חסומים)` : ''}</div>`).join('')}</div>`; })() : ''}
     ${res.partial ? `<p class="muted">היתרון של ב׳ על א׳: ${(res.partial.advantages||[]).map(k => ADV[k] || k).join(', ') || '—'}.</p>` : ''}
     ${(sel.a.shortages||[]).length ? `<div class="alert" style="margin-top:8px"><b>השלמת החוסרים בחלופה שנבחרה</b><p class="muted">כל אפשרות נבדקה על כל התקופה. האפשרויות לא מצטברות: אחרי כל בחירה כדאי לבדוק את הדוח.</p>
       ${sel.a.shortages.map(g => `<div style="margin:6px 0"><b>${short(g.date)}</b> חסר אדם אחד: ${SV.fill[g.date] ? `הושלם עם ${nm(SV.fill[g.date])} <button type="button" data-svun="${g.date}">ביטול</button>` :
@@ -1802,6 +1806,62 @@ function submitted(n){
 }
 
 let reqStatus = 'all', reqView = 'table';
+
+// ===== בקשות לשיבוץ (חיוביות) =====
+// העדפה: המנוע מנסה לכבד, ומדווח אם לא הצליח. מחייבת: באישור אחראי, והמנוע מחויב לה.
+// אפשר לבקש תאריכים, או סבב לפי מספר (למשל הסבב הראשון) בלי לדעת מראש את התאריכים.
+const WSTR = {pref:'העדפה', must:'מחייב'}, WST = {pending:'ממתין לאישור', approved:'פעיל', rejected:'נדחה'};
+const wishWhen = w => w.rotation ? `הסבב ה-${w.rotation}` : `${dname(w.from)}${w.to !== w.from ? ' – ' + dname(w.to) : ''}`;
+function wishesHtml(){
+  const adm = isAdmin(), list = (S.wishes || []).filter(w => adm || w.pid === S.user);
+  return `<div class="card" style="margin-top:16px"><h3>בקשות לשיבוץ</h3>
+    <p class="muted">בקשה לעבוד בתאריכים מסוימים או בסבב מסוים. העדפה נכנסת לתכנון בלי אישור, ובקשה מחייבת דורשת אישור של אחראי. אם בקשה לא התממשה, ההסבר מופיע בדוח החלופות.</p>
+    ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>שם</th><th>מתי</th><th>סוג</th><th>מצב</th><th>הערה</th><th></th></tr></thead><tbody>
+    ${list.map(w => `<tr><td>${esc(person(w.pid)?.name || '?')}</td><td>${esc(wishWhen(w))}</td><td>${WSTR[w.strength]}</td><td><span class="st ${w.status}">${WST[w.status]}</span></td><td>${esc(w.note || '')}</td>
+      <td><div class="row">${adm && w.status === 'pending' ? `<button class="ok" data-wa="${w.id}">אישור</button><button class="bad" data-wr="${w.id}">דחייה</button>` : ''}
+      ${adm || w.status !== 'approved' || w.strength === 'pref' ? `<button data-wx="${w.id}">${adm ? 'מחיקה' : 'ביטול'}</button>` : ''}</div></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="muted">אין בקשות לשיבוץ.</p>'}</div>`;
+}
+async function wishCall(action, payload, local){
+  if (!PLAN_URL) { local(); save(); return; }
+  await callPlanner(action, payload);
+  S.wishes = (await callPlanner('wish_list')).wishes;
+}
+function wishForm(){
+  const adm = isAdmin();
+  openDlg(`<form id="wf" style="display:grid;gap:12px">
+    <h3 style="font-size:22px">בקשה לשיבוץ</h3>
+    ${adm ? `<label>עבור<select id="wp">${S.people.map(p => `<option value="${p.id}" ${p.id===S.user?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+    <div class="seg"><button type="button" class="on" data-wm="dates">בתאריכים</button><button type="button" data-wm="rotation">בסבב לפי מספר</button></div>
+    <div id="wdates" class="row"><label>מ<input type="date" id="wfrom" min="${S.settings.start}"></label><label>עד<input type="date" id="wto" min="${S.settings.start}"></label></div>
+    <label id="wrot" hidden>סבב<select id="wr">${[1,2,3,4,5,6].map(k => `<option value="${k}">${k === 1 ? 'הסבב הראשון' : 'הסבב ה-' + k}</option>`).join('')}</select><span class="muted">התאריכים נקבעים לפי מועד החילוף שהמנוע בוחר.</span></label>
+    <div class="seg"><button type="button" class="on" data-ws="pref">העדפה</button><button type="button" data-ws="must">מחייב${adm ? '' : ' (באישור אחראי)'}</button></div>
+    <label>הערה<input id="wn" maxlength="200" placeholder="למשל: מעדיף לסיים לפני האירוע המשפחתי"></label>
+    <div id="werr" class="alert" hidden></div>
+    <div class="row"><button class="pri">שליחה</button><button type="button" id="wc">ביטול</button></div></form>`);
+  let mode = 'dates', strength = 'pref';
+  const g = id => document.getElementById(id);
+  dlg.querySelectorAll('[data-wm]').forEach(b => b.onclick = () => { mode = b.dataset.wm; dlg.querySelectorAll('[data-wm]').forEach(x => x.classList.toggle('on', x === b)); g('wdates').hidden = mode !== 'dates'; g('wrot').hidden = mode !== 'rotation'; });
+  dlg.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { strength = b.dataset.ws; dlg.querySelectorAll('[data-ws]').forEach(x => x.classList.toggle('on', x === b)); });
+  g('wc').onclick = () => dlg.close();
+  g('wf').onsubmit = async e => { e.preventDefault();
+    const w = {pid: adm ? g('wp').value : S.user, strength, note: g('wn').value.trim()};
+    if (mode === 'dates') { w.from = g('wfrom').value; w.to = g('wto').value || w.from;
+      if (!w.from || w.to < w.from) { g('werr').hidden = false; g('werr').textContent = 'צריך לבחור תאריכים'; return; } }
+    else w.rotation = +g('wr').value;
+    try { await wishCall('wish_add', w, () => { (S.wishes = S.wishes || []).push({...w, id:'w'+Date.now(), status: strength === 'must' && !adm ? 'pending' : 'approved'}); });
+      dlg.close(); renderRequests(); }
+    catch(err) { g('werr').hidden = false; g('werr').textContent = err.message; }
+  };
+}
+function bindWishes(){
+  document.getElementById('neww')?.addEventListener('click', wishForm);
+  const go = async (action, id, payload, local) => { try { await wishCall(action, {id, ...payload}, local); } catch(e) { toast(e.message); } renderRequests(); };
+  app.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => go('wish_decide', b.dataset.wa, {status:'approved'}, () => { S.wishes.find(w => w.id === b.dataset.wa).status = 'approved'; }));
+  app.querySelectorAll('[data-wr]').forEach(b => b.onclick = () => go('wish_decide', b.dataset.wr, {status:'rejected'}, () => { S.wishes.find(w => w.id === b.dataset.wr).status = 'rejected'; }));
+  app.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => go('wish_cancel', b.dataset.wx, {}, () => { S.wishes = S.wishes.filter(w => w.id !== b.dataset.wx); }));
+}
+
 function renderRequests(){
   const adm = isAdmin();
   const base = (adm ? S.constraints : S.constraints.filter(c=>c.pid===S.user)).filter(c => (!adm || F.auto || !fActive() || match(c.pid)) && (!F.to || c.from <= F.to) && (!F.from || c.to >= F.from));
@@ -1819,14 +1879,14 @@ function renderRequests(){
     </div>${filterPanel()}` : '';
   if (adm && reqView === 'table') {
     let lastP = null;
-    app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">כל האילוצים</h2><button class="pri" id="newc">+ אילוץ לעובד</button></div>${toolbar}
+    app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">כל האילוצים</h2><button class="pri" id="newc">+ אילוץ לעובד</button><button id="neww">+ בקשה לשיבוץ</button></div>${toolbar}
     <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>שם</th><th>מתי</th><th>ימים מלאים</th><th>סוג</th><th>מצב</th><th>הסבר</th><th>פעולות</th></tr></thead><tbody>
     ${list.length ? list.map(c => { const p = person(c.pid), first = lastP !== c.pid; lastP = c.pid;
       const n = Math.round((pd(c.to)-pd(c.from))/864e5)+1;
       return `<tr style="${first?'border-top:2px solid var(--line)':''}"><td><b>${first?esc(p?.name):''}</b></td><td>${when(c)}</td><td>${n}</td><td>${c.kind==='hard'?'קשיח':'דינמי'}</td><td><span class="st ${c.status}">${lbl[c.status]}</span></td><td class="muted">${esc(c.note||'')}</td><td>${actions(c)}</td></tr>`; }).join('') : '<tr><td colspan="7" class="muted">אין אילוצים לפי הסינון.</td></tr>'}
     </tbody></table></div>
     <p class="muted">${S.people.filter(p=>!base.some(c=>c.pid===p.id)).length} עובדים בלי אילוצים בכלל.</p>`;
-  } else app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">${adm?'כל האילוצים':'האילוצים שלי'}</h2><button class="pri" id="newc">+ ${adm?'אילוץ לעובד':'הגשת אילוץ'}</button></div>
+  } else app.innerHTML = `<div class="bar"><h2 style="font-size:32px;flex:1">${adm?'כל האילוצים':'האילוצים שלי'}</h2><button class="pri" id="newc">+ ${adm?'אילוץ לעובד':'הגשת אילוץ'}</button><button id="neww">+ בקשה לשיבוץ</button></div>
   ${toolbar}
   <div class="cols" style="margin-top:12px">${list.length ? list.map(c => {
     const p = person(c.pid); const im = isAdmin() && c.status==='pending' ? impact(c) : null;
@@ -1842,6 +1902,8 @@ function renderRequests(){
       ${!isAdmin() && (c.status==='pending' || !S.settings.live)?`<div class="row"><button data-e="${c.id}">עריכה</button><button data-x="${c.id}">ביטול</button></div>`:''}
       ${!isAdmin() && c.status==='approved' && S.settings.live?`<div class="muted">לשינוי או ביטול של אילוץ שאושר יש לפנות לאחראי השיבוץ.</div>`:''}
     </div>`; }).join('') : '<p class="muted">אין בקשות.</p>'}</div>`;
+  app.insertAdjacentHTML('beforeend', wishesHtml());
+  bindWishes();
   document.getElementById('newc').onclick = () => constraintForm();
   bindFilter(renderRequests);
   app.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { reqStatus = b.dataset.rs; renderRequests(); });
