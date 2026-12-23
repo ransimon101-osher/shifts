@@ -182,6 +182,7 @@ async function handle(b: any) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method === "GET" && new URL(req.url).searchParams.has("check")) return json(await handle({ action: "check" }));
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try { return json(await handle(await req.json())); }
   catch (e) {
