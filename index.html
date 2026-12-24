@@ -1536,7 +1536,7 @@ function svRests(b){
 function solverHtml(){
   const dr = svDraft(), j = SV.job, busy = j && ['queued','running'].includes(j.status);
   const head = `<div class="card" style="margin-bottom:16px"><h3>חלופות מהמנוע המתמטי</h3>
-    <p class="muted">המנוע מחפש קודם לוח עם ${dr.min} אנשים בכל יום, ב-7 מסגרות סבב וגם בלי מסגרת מועדפת. רק אחרי שמיצה את זה הוא בודק סד״כ מופחת. החישוב לוקח עד 20 דקות, ואפשר להמשיך לעבוד בינתיים. ${S.plan && !S.plan.summary?.snapshot ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
+    <p class="muted">המנוע מחפש קודם לוח עם ${dr.min} אנשים בכל יום, ב-7 מסגרות סבב וגם בלי מסגרת מועדפת. רק אחרי שמיצה את זה הוא בודק סד״כ מופחת. החישוב לוקח עד חצי שעה, ואפשר להמשיך לעבוד בינתיים. ${S.plan && !S.plan.summary?.snapshot ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
     ${S.plan && audit(compute()).status === 2 ? '<div class="alert" style="margin-bottom:8px"><b>הלוח הנוכחי לא תקין לפי הכללים</b> (למשל בגלל אילוץ חדש שאין לו מחליף). מומלץ לחפש חלופות מחדש. ימים שעברו לא ישתנו.</div>' : ''}
     <div class="row" style="flex-wrap:wrap;gap:10px">
       <label>אנשים ביום<input type="number" id="svmin" min="9" max="60" value="${dr.min}" style="width:80px"></label>
@@ -1544,7 +1544,7 @@ function solverHtml(){
       <label>מועדי חילוף עד<input type="number" id="svch" min="1" max="60" value="${dr.changes}" style="width:70px"></label>
       <label>ימים מותרים בסד״כ מופחת<input type="number" id="svrd" min="0" max="${RELIEF_DAYS}" value="${dr.relief}" style="width:70px"></label>
     </div>
-    <div class="row" style="margin-top:8px"><button class="pri" id="svgo" ${busy ? 'disabled' : ''}>${busy ? 'מחשב… (עד 20 דקות)' : 'חיפוש חלופות'}</button>
+    <div class="row" style="margin-top:8px"><button class="pri" id="svgo" ${busy ? 'disabled' : ''}>${busy ? 'מחשב… (עד חצי שעה)' : 'חיפוש חלופות'}</button>
       ${S.plan && isAdmin() ? '<button id="svclear">ביטול התכנית המאושרת</button>' : ''}</div>
     ${SV.err ? `<div class="alert" style="margin-top:8px">${esc(SV.err)}</div>` : ''}`;
   if (!j || j.status !== 'done' || !j.result) return head + (j && j.status === 'failed' ? `<div class="alert" style="margin-top:8px">החישוב נכשל: ${esc(j.error || '')}</div>` : '') + '</div>';
