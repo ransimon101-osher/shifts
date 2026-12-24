@@ -139,7 +139,7 @@ async function jobFor(b: any, status: string) {
   const { data: j } = await db.from("plan_jobs").select("*").eq("id", b.job).maybeSingle();
   if (!j || j.status !== status) fail("אין הרשאה");
   if (status === "running" && j.run_id !== run) fail("אין הרשאה");
-  if (Date.now() - new Date(j.created_at).getTime() > 30 * 60e3) fail("פג תוקף הבקשה");
+  if (Date.now() - new Date(j.created_at).getTime() > 40 * 60e3) fail("פג תוקף הבקשה");
   return { j, run };
 }
 
@@ -147,13 +147,13 @@ async function handle(b: any) {
   switch (b.action) {
     case "start": {
       const me = await admin(b.token);
-      const { data: busy } = await db.from("plan_jobs").select("id, created_at").in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 25 * 60e3).toISOString());
-      const BUSY = "כבר יש חישוב פעיל. התוצאה תגיע תוך כ-15 דקות.";
+      const { data: busy } = await db.from("plan_jobs").select("id, created_at").in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 35 * 60e3).toISOString());
+      const BUSY = "כבר יש חישוב פעיל. התוצאה תגיע תוך 20 דקות.";
       if (busy?.length) fail(BUSY);
       const { input, hash } = await buildInput(b);
       // חישוב שנתקע נסגר, ואז האינדקס plan_jobs_one_active מבטיח שרק בקשה אחת נפתחת גם כששתיים מגיעות יחד
       await db.from("plan_jobs").update({ status: "failed", error: "החישוב לא הסתיים בזמן", input: null, finished_at: new Date().toISOString() })
-        .in("status", ["queued", "running"]).lt("created_at", new Date(Date.now() - 25 * 60e3).toISOString());
+        .in("status", ["queued", "running"]).lt("created_at", new Date(Date.now() - 35 * 60e3).toISOString());
       const { data: j, error } = await db.from("plan_jobs").insert({ created_by: me.id, input, input_hash: hash }).select("id").single();
       if (error?.code === "23505") fail(BUSY);
       if (error) throw error;
