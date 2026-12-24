@@ -595,6 +595,8 @@ function computeRaw(st, cons = S.constraints, locksIn = S.locks){
     let end = c.to; if (c.kind === 'dynamic') for (let k=1;k<=14;k++){ const j = dates.indexOf(add(c.to,k)); if (j >= 0 && isSwap(j)) break; end = add(c.to,k); }
     const idx = dates.map((d,i)=>i).filter(i => dates[i] >= c.from && dates[i] <= end && plan[i].includes(c.pid) && lock(dates[i],c.pid) !== 'in');
     if (!idx.length) return;
+    // תכנית שמורה שכבר מכבדת את האילוץ נשארת כמו שאושרה. ההמשך עד יום החילוף נדרש רק כשבאמת מוציאים אדם בימי האילוץ
+    if (base && !idx.some(i => dates[i] <= c.to)) return;
     const fits = (y, i) => { if (plan[i].includes(y) || off(y, dates[i]) || lock(dates[i], y) === 'out') return false;
       const without = plan[i].filter(x=>x!==c.pid); return maxOK(st, without, y) && deficit([...without, y]) <= deficit(plan[i]); };
     // ראש בראש: בודקים את שני הצדדים. המחליף לא עובר את התקרה ולא נשאר יום בודד בבית,
@@ -1484,7 +1486,7 @@ const HIGH = v => v === null || v === undefined ? '—' : v;
 // [מפתח, שם, קבוצה]. בכולם פחות זה טוב יותר, חוץ ממנוחה מינימלית
 const QM = [['peerGap','פער ימי עבודה בין עמיתים','הוגנות'],['targetGap','פער מהיעד האישי','הוגנות'],['maxLoad','מספר הימים הגבוה ביותר לאדם','הוגנות'],
   ['minFullRest','מנוחה מלאה מינימלית','מנוחות'],['rest4','מנוחות של 4 ימים מלאים','מנוחות'],['repeat4','אנשים עם יותר ממנוחה אחת כזאת','מנוחות'],['repeatShort','אנשים עם יותר ממנוחה אחת של 4 או 5 ימים','מנוחות'],['after89','4 ימי בית אחרי רצף של 8–9','מנוחות'],['rest5','מנוחות של 5 ימים מלאים','מנוחות'],
-  ['maxRun','הרצף הארוך ביותר','רצפים'],['runs9','רצפים של 9 ימים','רצפים'],['repeat9','אנשים עם יותר מרצף אחד של 9','רצפים'],['runs1','ימי עבודה בודדים','רצפים'],['runs23','רצפים של 2–3 ימים','רצפים'],
+  ['maxRun','הרצף הארוך ביותר','רצפים'],['runs9','רצפים של 9 ימים','רצפים'],['repeat9','אנשים עם יותר מרצף אחד של 9','רצפים'],['runs1','ימי עבודה בודדים','רצפים'],['runs23','רצפים של 2–3 ימים, בלי קצות התקופה','רצפים'],
   ['entries','כניסות','נסיעות'],['changeDates','מועדי חילוף','נסיעות']];
 const qName = Object.fromEntries(QM.map(([k, n]) => [k, n]));
 function svDraft(){
