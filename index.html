@@ -1501,23 +1501,24 @@ function svBoard(alt){
   const av = availability(st, S.constraints), pp = peerPairs(av, 2);
   return {R, rows, dates, st, relief, q:quality(R, av, pp, S.constraints, S.locks)};
 }
-// התמורה: מה משתפר ומה פחות טוב מול הכיסוי המלא, לפי קבוצות
-function svTrade(full, alt){
-  if (!full) return '<p>אין לוח מלא להשוות אליו.</p>';
-  const f = full.metrics, a = alt.metrics, num = k => f[k] ?? 0, line = {};
+// התמורה: מה משתפר ומה פחות טוב מול הכיסוי המלא, לפי קבוצות. כשאין לוח מלא ההשוואה היא מול הלוח הנוכחי
+function svTrade(res, alt){
+  const from = res.full || res.current;
+  if (!from) return '<p>אין לוח להשוות אליו.</p>';
+  const f = from.metrics, a = alt.metrics, num = k => f[k] ?? 0, line = {};
   QM.forEach(([k, n, g]) => { const x = num(k), y = a[k] ?? 0; if (x === y) return;
-    const good = k === 'minFullRest' ? y > x : y < x; (line[g] = line[g] || []).push(`<span class="${good ? 'better' : 'worse'}">${good ? '▲' : '▼'} ${n}: <span dir="ltr">${x} → ${y}</span></span>`); });
+    const good = k === 'minFullRest' ? y > x : y < x; (line[g] = line[g] || []).push(`<span class="${good ? 'better' : 'worse'}">${good ? '▲' : '▼'} ${n}: מ-${x} ל-${y}</span>`); });
   return `<table><tbody>${['הוגנות','מנוחות','רצפים','נסיעות'].map(g => `<tr><th>${g}</th><td>${line[g] ? line[g].join('<br>') : 'ללא שינוי'}</td></tr>`).join('')}</tbody></table>
-    <p class="muted">▲ משתפר, ▼ פחות טוב. המספר הראשון הוא של הכיסוי המלא.</p>`;
+    <p class="muted">▲ משתפר, ▼ פחות טוב. המספר הראשון הוא של ${res.full ? 'הכיסוי המלא' : 'הלוח הנוכחי, כי אין לוח מלא להשוות אליו'}.</p>`;
 }
 function svReliefHtml(res, alt){
   const days = alt.shortages, low = Math.min(...days.map(g => g.strength));
-  return `<div class="alert warn" id="svrel" style="margin-top:8px"><b>${alt.extreme ? 'מקרה קיצון: ' : ''}סד״כ מופחת ב-${days.length === 1 ? 'יום אחד' : days.length + ' ימים'}</b>
+  return `<div class="alert warn" id="svrel" style="margin-top:8px"><b>${alt.extreme ? 'מקרה קיצון: ' : ''}סד״כ מופחת ${days.length === 1 ? 'ביום אחד' : 'ב-' + days.length + ' ימים'}</b>
     ${res.full ? '<div>נמצא גם לוח מלא (א׳). זאת הצעה בלבד.</div>' : `<div>${res.fullProvenImpossible ? 'הוכח שאין לוח מלא בנתונים האלה.' : 'לא נמצא לוח מלא בזמן החיפוש. זאת לא הוכחה שאין כזה.'} ${alt.smallerRuledOut ? 'הוכח שאי אפשר להסתפק בחוסר קטן יותר.' : 'לא הוכח שזה החוסר הקטן ביותר.'}</div>`}
     <table style="margin:6px 0"><thead><tr><th>תאריך</th><th>סד״כ</th><th>התפקיד שהופחת</th></tr></thead><tbody>
       ${days.map(g => `<tr><td>${dname(g.date)}</td><td dir="ltr">${g.strength}/${svDraft().min}</td><td>${esc(g.role)}${g.missing > 1 ? ' ×' + g.missing : ''}</td></tr>`).join('')}</tbody></table>
     <div>כל התקנים של בעלי התפקידים וההאמרים מאוישים גם בימים האלה.${low < 11 ? ` הסד״כ הנמוך ביותר: ${low}.` : ''}</div>
-    <h4 style="margin:8px 0 4px">התמורה</h4>${svTrade(res.full, alt)}</div>`;
+    <h4 style="margin:8px 0 4px">התמורה</h4>${svTrade(res, alt)}</div>`;
 }
 function svRests(b){
   return `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>שם</th><th>ימי עבודה</th><th>רצפי עבודה</th><th>ימי מנוחה מלאים בין הרצפים</th></tr></thead><tbody>
@@ -1546,7 +1547,9 @@ function solverHtml(){
   const cur = compute();
   const boards = alts.map(([k, lbl, a]) => ({k, lbl, a, b:svBoard(a)}));
   const diffN = b => S.people.filter(p => b.dates.some((d, i) => b.rows[i].includes(p.id) !== !!cur.days.find(x => x.d === d)?.staff.includes(p.id))).length;
-  const row = (lbl, f) => `<tr><th>${lbl}</th>${boards.map(x => `<td>${f(x)}</td>`).join('')}</tr>`;
+  const nowM = res.current?.metrics, curAu = audit(cur), QS = ['✓ תקין','⚠ טעון אישור','✕ פסול'];
+  const row = (lbl, f, now = '—') => `<tr><th>${lbl}</th>${nowM ? `<td class="muted">${now}</td>` : ''}${boards.map(x => `<td>${f(x)}</td>`).join('')}</tr>`;
+  const gapTxt = (k, v) => HIGH(v) + (k === 'peerGap' && v !== null && v !== undefined ? ` (${gapGrade(v)})` : '');
   const sel = boards.find(x => x.k === SV.sel) || boards[0];
   const pastDiff = sel.a.days.some(x => x.d < today() && [...x.staff].sort().join() !== [...(cur.days.find(y => y.d === x.d)?.staff || [])].sort().join());
   const stale = j.changed || pastDiff, short11 = sel.a.shortages || [];
@@ -1557,10 +1560,10 @@ function solverHtml(){
     ${res.full ? `<p class="muted" style="margin-top:8px">חיפוש עם ${dr.min} אנשים: ${(res.frames||[]).length} מסגרות, כ-${secs} דקות. ${res.settled ? 'החיפוש נעצר אחרי שהפסיק להשתפר.' : 'החיפוש עוד השתפר כשנגמר הזמן, ולכן כדאי להריץ שוב.'}
       ${res.reducedNote === 'offered' ? '' : dr.relief === 0 ? '' : 'לא נמצאה ירידה בסד״כ שמצדיקה את עצמה, ולכן לא מוצעת חלופה כזאת.'}</p>` : ''}
     ${(sel.a.review||[]).length ? `<div class="alert warn" style="margin-top:8px"><b>דורש בחינה שלך:</b> ${sel.a.review.map(k => k === 'peerGap' ? 'פער גדול מ-4 ימים בין עמיתים' : 'יותר מועדי חילוף מהמותר').join(', ')}.</div>` : ''}
-    <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th>${boards.map(x => `<th>${x.lbl}</th>`).join('')}</tr></thead><tbody>
-    ${row('בדיקת התקינות של האתר', x => ['✓ תקין','⚠ טעון אישור','✕ פסול'][x.b.q.status])}
-    ${row('סד״כ', x => (x.a.shortages||[]).length ? `<b>${x.a.shortages.map(g => `${short(g.date)}: ${g.strength}`).join('<br>')}</b>` : `${dr.min} בכל יום`)}
-    ${QM.map(([k, n]) => row(n, x => HIGH(x.a.metrics[k]) + (k === 'peerGap' && x.a.metrics[k] !== null ? ` (${gapGrade(x.a.metrics[k])})` : ''))).join('')}
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th>${nowM ? '<th>הלוח הנוכחי</th>' : ''}${boards.map(x => `<th>${x.lbl}</th>`).join('')}</tr></thead><tbody>
+    ${row('בדיקת התקינות של האתר', x => QS[x.b.q.status], QS[curAu.status])}
+    ${row('סד״כ', x => (x.a.shortages||[]).length ? `<b>${x.a.shortages.map(g => `${short(g.date)}: ${g.strength}`).join('<br>')}</b>` : `${dr.min} בכל יום`, (() => { const m = Math.min(...cur.days.map(x => x.staff.length)); return m === Math.max(...cur.days.map(x => x.staff.length)) ? `${m} בכל יום` : `${m} ביום הנמוך`; })())}
+    ${QM.map(([k, n]) => row(n, x => gapTxt(k, x.a.metrics[k]), gapTxt(k, nowM?.[k]))).join('')}
     ${row('אנשים שמשתנים מול הלוח הנוכחי', x => diffN(x.b))}
     ${row('', x => `<button type="button" data-svsel="${x.k}" class="${sel.k===x.k?'pri':''}">${sel.k===x.k?'נבחרה':'בחירה'}</button>`)}
     </tbody></table></div>
@@ -1579,7 +1582,7 @@ function solverHtml(){
     ${SV.rests ? svRests(sel.b) : ''}
     ${auditHtml(au)}
     ${isAdmin() ? `<div class="row" style="margin-top:8px;flex-wrap:wrap">
-      ${short11.length ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svrelief"> אני מאשר במפורש סד״כ מופחת: ${short11.map(g => `${short(g.date)} (${g.strength})`).join(', ')}</label>` : ''}
+      ${short11.length ? `<label style="display:flex;gap:10px;align-items:center;width:100%;color:var(--ink)"><input type="checkbox" id="svrelief" style="width:22px;min-height:22px;flex:none"> אני מאשר במפורש סד״כ מופחת: ${short11.map(g => `${short(g.date)} (${g.strength})`).join(', ')}</label>` : ''}
       ${res.needsDecision ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svrelax"> אני מחליט להקל בבקשות המחייבות שלמעלה</label>' : ''}
       ${au.status === 1 || (sel.a.review||[]).length ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svok"> ראיתי את החריגים ואני מאשר</label>' : ''}
       ${dr.min !== S.settings.min ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="svsetmin" ${dr.min > S.settings.min ? 'checked' : ''}> לעדכן גם בהגדרות ל-${dr.min} אנשים ביום</label>` : ''}
