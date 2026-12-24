@@ -1479,11 +1479,11 @@ function bindPlanner(){
 // ===== מנוע מתמטי 1.1 (OR-Tools במאגר פרטי) =====
 // א׳: כיסוי מלא, אחרי חיפוש ב-7 מסגרות ושיפור חופשי. ב׳: סד״כ מופחת, רק אם כל יום מופחת מצדיק את עצמו, או כשאין כיסוי מלא.
 // ג׳: תיקון שמזיז כמה שפחות אנשים מהלוח הנוכחי. כל חלופה עוברת שוב את בדיקת התקינות של האתר, ונשמרת רק בלחיצה של אחראי.
-const SV = {job:null, poll:null, err:'', sel:'full', draft:null, moves:false, rests:false, okRelief:false};
+const SV = {job:null, poll:null, err:'', sel:'full', draft:null, moves:false, rests:false, frames:false};
 const HIGH = v => v === null || v === undefined ? '—' : v;
 // [מפתח, שם, קבוצה]. בכולם פחות זה טוב יותר, חוץ ממנוחה מינימלית
 const QM = [['peerGap','פער ימי עבודה בין עמיתים','הוגנות'],['targetGap','פער מהיעד האישי','הוגנות'],['maxLoad','מספר הימים הגבוה ביותר לאדם','הוגנות'],
-  ['minFullRest','מנוחה מלאה מינימלית','מנוחות'],['rest4','מנוחות של 4 ימים מלאים','מנוחות'],['repeat4','אנשים עם יותר ממנוחה אחת כזאת','מנוחות'],['after89','4 ימי בית אחרי רצף של 8–9','מנוחות'],['rest5','מנוחות של 5 ימים מלאים','מנוחות'],
+  ['minFullRest','מנוחה מלאה מינימלית','מנוחות'],['rest4','מנוחות של 4 ימים מלאים','מנוחות'],['repeat4','אנשים עם יותר ממנוחה אחת כזאת','מנוחות'],['repeatShort','אנשים עם יותר ממנוחה אחת של 4 או 5 ימים','מנוחות'],['after89','4 ימי בית אחרי רצף של 8–9','מנוחות'],['rest5','מנוחות של 5 ימים מלאים','מנוחות'],
   ['maxRun','הרצף הארוך ביותר','רצפים'],['runs9','רצפים של 9 ימים','רצפים'],['repeat9','אנשים עם יותר מרצף אחד של 9','רצפים'],['runs1','ימי עבודה בודדים','רצפים'],['runs23','רצפים של 2–3 ימים','רצפים'],
   ['entries','כניסות','נסיעות'],['changeDates','מועדי חילוף','נסיעות']];
 const qName = Object.fromEntries(QM.map(([k, n]) => [k, n]));
@@ -1514,11 +1514,19 @@ function svTrade(res, alt){
 function svReliefHtml(res, alt){
   const days = alt.shortages, low = Math.min(...days.map(g => g.strength));
   return `<div class="alert warn" id="svrel" style="margin-top:8px"><b>${alt.extreme ? 'מקרה קיצון: ' : ''}סד״כ מופחת ${days.length === 1 ? 'ביום אחד' : 'ב-' + days.length + ' ימים'}</b>
-    ${res.full ? '<div>נמצא גם לוח מלא (א׳). זאת הצעה בלבד.</div>' : `<div>${res.fullProvenImpossible ? 'הוכח שאין לוח מלא בנתונים האלה.' : 'לא נמצא לוח מלא בזמן החיפוש. זאת לא הוכחה שאין כזה.'} ${alt.smallerRuledOut ? 'הוכח שאי אפשר להסתפק בחוסר קטן יותר.' : 'לא הוכח שזה החוסר הקטן ביותר.'}</div>`}
+    ${res.full ? `<div>נמצא גם לוח מלא (א׳). ${alt.recommended ? `השיפור הוא ${alt.gain}%, מעל רף ההמלצה של 5% לכל יום.` : `<b>לא המלצה:</b> השיפור הוא ${alt.gain}%, מתחת לרף של 5% לכל יום. החלופה מוצגת כי היא פותרת בעיה: ${(alt.solves||[]).filter(x => x[2] < x[1]).map(([k, x, y]) => `${qName[k]} (מ-${x} ל-${y})`).join(', ')}.`} ההחלטה שלך.</div>` : `<div>${res.fullProvenImpossible ? 'הוכח שאין לוח מלא בנתונים האלה.' : 'לא נמצא לוח מלא בזמן החיפוש. זאת לא הוכחה שאין כזה.'} ${alt.smallerRuledOut ? 'הוכח שאי אפשר להסתפק בחוסר קטן יותר.' : 'לא הוכח שזה החוסר הקטן ביותר.'}</div>`}
     <table style="margin:6px 0"><thead><tr><th>תאריך</th><th>סד״כ</th><th>התפקיד שהופחת</th></tr></thead><tbody>
       ${days.map(g => `<tr><td>${dname(g.date)}</td><td dir="ltr">${g.strength}/${svDraft().min}</td><td>${esc(g.role)}${g.missing > 1 ? ' ×' + g.missing : ''}</td></tr>`).join('')}</tbody></table>
     <div>כל התקנים של בעלי התפקידים וההאמרים מאוישים גם בימים האלה.${low < 11 ? ` הסד״כ הנמוך ביותר: ${low}.` : ''}</div>
     <h4 style="margin:8px 0 4px">התמורה</h4>${svTrade(res, alt)}</div>`;
+}
+// כל מסגרת קיבלה אותו זמן חיפוש, וגם חיפוש בלי מסגרת. הציון אחיד לכולן, ונמוך יותר טוב יותר
+const FRK = [['peerGap','פער בין עמיתים'],['targetGap','פער מהיעד'],['rest4','מנוחות של 4'],['repeatShort','יותר ממנוחה אחת של 4–5'],['repeat9','יותר מרצף אחד של 9'],['runs1','ימים בודדים'],['entries','כניסות'],['changeDates','מועדי חילוף']];
+function svFrames(res){
+  const rows = [...res.frames.map(f => [f.frame ? `${f.frame[0]} עבודה / ${f.frame[1]} בית` : 'בלי מסגרת מועדפת', f.metrics, f.objective]), ...(res.full ? [['<b>א׳ — אחרי השיפור</b>', res.full.metrics, res.full.objective]] : [])];
+  return `<div class="scroll" id="svframes" style="margin-top:8px"><table><thead><tr><th>מסגרת</th>${FRK.map(k => `<th>${k[1]}</th>`).join('')}<th>ציון</th></tr></thead><tbody>
+    ${rows.map(([n, m, o]) => `<tr><td>${n}</td>${FRK.map(k => `<td>${HIGH(m[k[0]])}</td>`).join('')}<td>${o}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted">כל מסגרת קיבלה אותו זמן חיפוש. ציון נמוך יותר טוב יותר.</p>`;
 }
 function svRests(b){
   return `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>שם</th><th>ימי עבודה</th><th>רצפי עבודה</th><th>ימי מנוחה מלאים בין הרצפים</th></tr></thead><tbody>
@@ -1528,7 +1536,7 @@ function svRests(b){
 function solverHtml(){
   const dr = svDraft(), j = SV.job, busy = j && ['queued','running'].includes(j.status);
   const head = `<div class="card" style="margin-bottom:16px"><h3>חלופות מהמנוע המתמטי</h3>
-    <p class="muted">המנוע מחפש קודם לוח עם ${dr.min} אנשים בכל יום, ב-7 מסגרות סבב ובחיפוש חופשי. רק אחרי שמיצה את זה הוא בודק סד״כ מופחת. החישוב לוקח בערך 10 דקות, ואפשר להמשיך לעבוד בינתיים. ${S.plan && !S.plan.summary?.snapshot ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
+    <p class="muted">המנוע מחפש קודם לוח עם ${dr.min} אנשים בכל יום, ב-7 מסגרות סבב וגם בלי מסגרת מועדפת. רק אחרי שמיצה את זה הוא בודק סד״כ מופחת. החישוב לוקח בערך 15 דקות, ואפשר להמשיך לעבוד בינתיים. ${S.plan && !S.plan.summary?.snapshot ? `<b>יש תכנית מאושרת מ-${esc(String(S.plan.created_at).slice(0,10))}.</b>` : ''}</p>
     ${S.plan && audit(compute()).status === 2 ? '<div class="alert" style="margin-bottom:8px"><b>הלוח הנוכחי לא תקין לפי הכללים</b> (למשל בגלל אילוץ חדש שאין לו מחליף). מומלץ לחפש חלופות מחדש. ימים שעברו לא ישתנו.</div>' : ''}
     <div class="row" style="flex-wrap:wrap;gap:10px">
       <label>אנשים ביום<input type="number" id="svmin" min="9" max="60" value="${dr.min}" style="width:80px"></label>
@@ -1536,13 +1544,13 @@ function solverHtml(){
       <label>מועדי חילוף עד<input type="number" id="svch" min="1" max="60" value="${dr.changes}" style="width:70px"></label>
       <label>ימים מותרים בסד״כ מופחת<input type="number" id="svrd" min="0" max="${RELIEF_DAYS}" value="${dr.relief}" style="width:70px"></label>
     </div>
-    <div class="row" style="margin-top:8px"><button class="pri" id="svgo" ${busy ? 'disabled' : ''}>${busy ? 'מחשב… (בערך 10 דקות)' : 'חיפוש חלופות'}</button>
+    <div class="row" style="margin-top:8px"><button class="pri" id="svgo" ${busy ? 'disabled' : ''}>${busy ? 'מחשב… (בערך 15 דקות)' : 'חיפוש חלופות'}</button>
       ${S.plan && isAdmin() ? '<button id="svclear">ביטול התכנית המאושרת</button>' : ''}</div>
     ${SV.err ? `<div class="alert" style="margin-top:8px">${esc(SV.err)}</div>` : ''}`;
   if (!j || j.status !== 'done' || !j.result) return head + (j && j.status === 'failed' ? `<div class="alert" style="margin-top:8px">החישוב נכשל: ${esc(j.error || '')}</div>` : '') + '</div>';
   const res = j.result;
   if (!('reducedNote' in res)) return head + '<p class="muted" style="margin-top:8px">התוצאה האחרונה היא מהגרסה הקודמת של המנוע. צריך לחפש חלופות מחדש.</p></div>';
-  const alts = [['full', 'א׳ — כיסוי מלא', res.full], ['reduced', 'ב׳ — סד״כ מופחת', res.reduced], ['repair', 'ג׳ — תיקון מינימלי', res.repair]].filter(a => a[2]);
+  const alts = [['full', 'א׳ — כיסוי מלא', res.full], ['reduced', 'ב׳ — סד״כ מופחת', res.reduced], ['repair', 'ג׳ — תיקון מינימלי', res.repair], ['few', 'ד׳ — עד 15 מועדי חילוף', res.fewNote === 'found' && res.few]].filter(a => a[2]);
   if (!alts.length) return head + `<div class="alert" style="margin-top:8px">לא נמצא לוח, גם לא עם ${RELIEF_DAYS} ימים בסד״כ מופחת. ${(res.blockers||[]).length ? `ימים שאין בהם מספיק זמינים או בעלי תפקיד: ${res.blockers.map(b => `${short(b.date)} (${b.eligible} זמינים${[...new Set([...b.roleMatchingMissing, ...b.vehicleMatchingMissing])].map(m => ', חסר ' + esc(m)).join('')})`).join(' · ')}` : ''}</div></div>`;
   const cur = compute();
   const boards = alts.map(([k, lbl, a]) => ({k, lbl, a, b:svBoard(a)}));
@@ -1554,11 +1562,12 @@ function solverHtml(){
   const pastDiff = sel.a.days.some(x => x.d < today() && [...x.staff].sort().join() !== [...(cur.days.find(y => y.d === x.d)?.staff || [])].sort().join());
   const stale = j.changed || pastDiff, short11 = sel.a.shortages || [];
   const au = sel.b.q.au, canSave = isAdmin() && !stale && au.status < 2;
-  const steps = res.attempts || [], secs = Math.round(steps.filter(s => !/11|relief|repair|refill|rematch/.test(s.step)).reduce((n, s) => n + s.seconds, 0) / 60);
+  const steps = res.attempts || [], secs = Math.round(steps.filter(s => !/11|relief|repair|refill|rematch|up to/.test(s.step)).reduce((n, s) => n + s.seconds, 0) / 60);
   return head + `
     ${stale ? '<div class="alert" style="margin-top:8px"><b>הנתונים השתנו מאז החישוב</b> (אילוצים, אנשים או הגדרות). צריך לחשב מחדש לפני שמירה.</div>' : ''}
-    ${res.full ? `<p class="muted" style="margin-top:8px">חיפוש עם ${dr.min} אנשים: ${(res.frames||[]).length} מסגרות, כ-${secs} דקות. ${res.settled ? 'החיפוש נעצר אחרי שהפסיק להשתפר.' : 'החיפוש עוד השתפר כשנגמר הזמן, ולכן כדאי להריץ שוב.'}
-      ${res.reducedNote === 'offered' ? '' : dr.relief === 0 ? '' : 'לא נמצאה ירידה בסד״כ שמצדיקה את עצמה, ולכן לא מוצעת חלופה כזאת.'}</p>` : ''}
+    ${res.full ? `<p class="muted" style="margin-top:8px">חיפוש עם ${dr.min} אנשים: ${(res.frames||[]).filter(f => f.frame).length} מסגרות וגם בלי מסגרת, כ-${secs} דקות. ${res.settled ? 'החיפוש נעצר אחרי שהפסיק להשתפר.' : 'החיפוש עוד השתפר כשנגמר הזמן, ולכן כדאי להריץ שוב.'}
+      ${['offered','solves'].includes(res.reducedNote) ? '' : dr.relief === 0 ? '' : 'לא נמצאה ירידה בסד״כ שמשפרת 5% לכל יום או שפותרת בעיה כמו יום עבודה בודד או מנוחה קצרה חוזרת.'}
+      ${res.fewNote === 'already' ? 'הלוח המלא כבר עומד ב-15 מועדי חילוף.' : res.fewNote === 'notReached' ? 'לא נמצא לוח מלא ותקין עם עד 15 מועדי חילוף.' : ''}</p>` : ''}
     ${(sel.a.review||[]).length ? `<div class="alert warn" style="margin-top:8px"><b>דורש בחינה שלך:</b> ${sel.a.review.map(k => k === 'peerGap' ? 'פער גדול מ-4 ימים בין עמיתים' : 'יותר מועדי חילוף מהמותר').join(', ')}.</div>` : ''}
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th>${nowM ? '<th>הלוח הנוכחי</th>' : ''}${boards.map(x => `<th>${x.lbl}</th>`).join('')}</tr></thead><tbody>
     ${row('בדיקת התקינות של האתר', x => QS[x.b.q.status], QS[curAu.status])}
@@ -1577,9 +1586,10 @@ function solverHtml(){
       <div>החלופה כאן מוצעת בלבד: כדי לקיים את שאר העקרונות היא מקלה בבקשות המחייבות האלה:</div>
       ${(res.relaxed||[]).map(w => `<div>• ${esc(person(w.pid)?.name || '?')}: ${svWhen(w)} (${w.worked} מתוך ${w.needed} ימים)</div>`).join('')}
       <div class="muted">אפשרויות אחרות: לדחות או לשנות אחת מהבקשות במסך האילוצים ולחשב מחדש.</div></div>` : ''}
-    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" id="svmv">${SV.moves ? 'הסתרת' : 'הצגת'} נכנסים ויוצאים</button><button type="button" id="svrs">${SV.rests ? 'הסתרת' : 'הצגת'} רצפים ומנוחות לכל אדם</button></div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" id="svmv">${SV.moves ? 'הסתרת' : 'הצגת'} נכנסים ויוצאים</button><button type="button" id="svrs">${SV.rests ? 'הסתרת' : 'הצגת'} רצפים ומנוחות לכל אדם</button>${(res.frames||[]).length ? `<button type="button" id="svfr">${SV.frames ? 'הסתרת' : 'הצגת'} השוואת מסגרות</button>` : ''}</div>
     ${SV.moves ? `<div id="svmoves" style="margin-top:8px">${moveTable(sel.b.R.days, dr.min, true)}</div>` : ''}
     ${SV.rests ? svRests(sel.b) : ''}
+    ${SV.frames ? svFrames(res) : ''}
     ${auditHtml(au)}
     ${isAdmin() ? `<div class="row" style="margin-top:8px;flex-wrap:wrap">
       ${short11.length ? `<label style="display:flex;gap:10px;align-items:center;width:100%;color:var(--ink)"><input type="checkbox" id="svrelief" style="width:22px;min-height:22px;flex:none"> אני מאשר במפורש סד״כ מופחת: ${short11.map(g => `${short(g.date)} (${g.strength})`).join(', ')}</label>` : ''}
@@ -1624,10 +1634,11 @@ function bindSolver(){
   app.querySelectorAll('[data-svsel]').forEach(b => b.onclick = () => { SV.sel = b.dataset.svsel; renderForecast(); });
   g('svmv')?.addEventListener('click', () => { SV.moves = !SV.moves; renderForecast(); });
   g('svrs')?.addEventListener('click', () => { SV.rests = !SV.rests; renderForecast(); });
+  g('svfr')?.addEventListener('click', () => { SV.frames = !SV.frames; renderForecast(); });
   if (g('svmoves')) bindMoves(g('svmoves'));
   g('svsave')?.addEventListener('click', async () => {
     if (PREVIEW) { toast('בתצוגה המקדימה לא שומרים תכנית. השמירה תיפתח אחרי בדיקת הקבלה.'); return; }
-    const res = SV.job.result, k = res[SV.sel] ? SV.sel : ['full','reduced','repair'].find(x => res[x]), alt = res[k], b = svBoard(alt);
+    const res = SV.job.result, k = res[SV.sel] ? SV.sel : ['full','reduced','repair','few'].find(x => res[x]), alt = res[k], b = svBoard(alt);
     for (const id of ['svrelief','svok','svrelax']) if (g(id) && !g(id).checked) { g(id).focus(); toast('צריך לסמן את האישור לפני השמירה'); return; }
     const setMin = g('svsetmin')?.checked, relief = svRelief(alt);
     try {
