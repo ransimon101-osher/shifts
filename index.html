@@ -71,6 +71,7 @@ a{color:var(--teal)}
 .sz tfoot td.one{background:#ffd591;color:#6b3d00}.sz tfoot td.bad{background:var(--red)!important;color:#fff!important}
 .sz:not(.szr) td{direction:ltr}
 .szr td{white-space:nowrap;padding:6px 10px}
+.myp{gap:8px;padding:12px 16px}.myp h3{margin:0}.myp .chips{gap:8px}.myp .szk{font-size:16px;padding:5px 12px}
 .szk{padding:2px 10px;border-radius:6px;font-size:14px}.szk.h{border:1px solid var(--line)}
 @media(max-width:700px){.sz .sz-n{min-width:88px;padding:4px 6px;font-size:13px}.sz th,.sz td{min-width:32px}}
 @media(max-width:700px){
@@ -1267,7 +1268,12 @@ function shabtzakHtml(R, fin){
   const prepOf = p => { const pre = days.filter(x => x.prep && has(x, p.id)); if (!pre.length) return 'ללא הכנה';
     const go = first && has(first, p.id); return `${short(pre[0].d)} עד ${short(add(pre.at(-1).d, 1))}${go ? ' · ממשיך' : ''}`; };
   const all = rowsP.filter(p => !isG(p.id)).map(p => ({p, r:rounds(p)})), maxR = Math.max(1, ...all.map(a => a.r.length)), ORD = ['ראשון','שני','שלישי','רביעי','חמישי','שישי'];
+  // הלוז האישי של מי שנכנס: הכנה, כניסות ויציאות
+  const u = me(), mine = u ? rounds(u) : [], pre = u && days.some(x => x.prep && has(x, u.id));
+  const myHtml = `<div class="card myp"><h3>הלוז שלך</h3><div class="chips">${!mine.length && !pre ? '<span>לא משובץ בתקופה הזו</span>' :
+    (pre ? `<span class="szk p">הכנה ${prepOf(u)}</span>` : '') + mine.map(q => `<span class="szk l">כניסה ${short(q.in)} · יציאה ${short(q.out)}</span>`).join('')}</div></div>`;
   return `<section class="szv">
+    ${myHtml}
     <div class="legend"><span class="szk p">1 הכנה</span><span class="szk l">1 בקו</span><span class="szk x">1* יום יציאה</span><span class="szk o">0 אילוץ</span><span class="szk h">0 בבית</span><span>לחיצה על תאריך פותחת את היום</span></div>
     ${parts.map(table).join('')}
     <p class="muted">בהכנה נספרים כל הנוכחים, כולל מי שיוצא באותו יום. מ-${short(fin.lineStart)} הסד״כ הוא אחרי החילוף, ולכן לא כולל את היוצאים. ב-${short(days.at(-1).d)} מוצג הצוות לפני הסיום. כתום בשורת הנהגים: נהג מבצעי יחיד.</p>
