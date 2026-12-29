@@ -53,27 +53,6 @@ a{color:var(--teal)}
 .move-view small{display:block;width:fit-content;margin-top:4px}
 .mv-note{font-size:14px;margin-top:10px}
 .move-view [hidden]{display:none!important}
-.szv{display:grid;gap:14px;margin-top:12px}.szv h3{font-size:20px;margin-top:6px}
-.sz-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);max-width:100%}
-.sz{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-.sz th,.sz td{padding:4px 2px;text-align:center;border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);min-width:34px;height:32px;line-height:1.2}
-.sz .sz-n{position:sticky;inset-inline-start:0;z-index:2;background:var(--panel2);text-align:start;padding:4px 10px;white-space:nowrap;font-weight:700;border-inline-start:0;min-width:108px}
-.sz thead th{background:var(--panel2);font-size:12px;font-weight:700}.sz thead th.prep{background:#dbe9fa}.sz thead th.prep button{color:#174a86}.sz thead th.sat:not(.prep){background:var(--line)}
-.sz thead th.now{box-shadow:inset 0 -4px 0 var(--yel)}
-.sz thead button{all:unset;cursor:pointer;display:block;width:100%;padding:4px 0;font-size:12px;font-weight:700;color:var(--ink);text-align:center;box-sizing:border-box}
-.sz thead button:focus-visible{outline:2px solid var(--yel)}
-.sz .p,.szk.p{background:#dbe9fa;color:#174a86;font-weight:700}.sz .l,.szk.l{background:#d3ede1;color:#0b5c3f;font-weight:700}
-.sz .x,.szk.x{background:#fdebc0;color:#7a4b00;font-weight:700}.sz .o,.szk.o{background:#c9d1dd;color:#445067}.sz .h,.szk.h{color:var(--dim)}
-.sz td.n{font-weight:700;background:var(--panel2)}
-.sz tr.me .sz-n{background:var(--yel);color:var(--onyel)}
-.sz tfoot th,.sz tfoot td{font-weight:700;background:var(--field)}.sz tfoot .sz-n{background:var(--panel2)}
-.sz tfoot tr.tot th,.sz tfoot tr.tot td{background:var(--ink);color:var(--bg)}
-.sz tfoot td.one{background:#ffd591;color:#6b3d00}.sz tfoot td.bad{background:var(--red)!important;color:#fff!important}
-.sz:not(.szr) td{direction:ltr}
-.szr td{white-space:nowrap;padding:6px 10px}
-.myp{gap:8px;padding:12px 16px}.myp h3{margin:0}.myp .chips{gap:8px}.myp .szk{font-size:16px;padding:5px 12px}
-.szk{padding:2px 10px;border-radius:6px;font-size:14px}.szk.h{border:1px solid var(--line)}
-@media(max-width:700px){.sz .sz-n{min-width:88px;padding:4px 6px;font-size:13px}.sz th,.sz td{min-width:32px}}
 @media(max-width:700px){
 .mv-scroll{max-height:none;overflow:visible;border:0;background:none}
 .move-view table,.move-view tbody{display:block}
@@ -181,8 +160,9 @@ main{padding-block:20px 60px}
 .mc .n{display:flex;justify-content:space-between;font-weight:700}
 .mc .names{font-size:12px;color:var(--dim);line-height:1.35;overflow:hidden;max-height:4.1em}
 .mc .names b{color:var(--yel)}
+.mc.mine{background:var(--swap);border-color:var(--yel)}
 .mc.today{box-shadow:inset 0 0 0 2px var(--teal)}
-@media(max-width:600px){.mc .names{display:none}.mc{min-height:58px}}
+@media(max-width:600px){.mc .names{display:none}.mc{min-height:58px}.mc .n{flex-direction:column;align-items:center;gap:3px;line-height:1.2}}
 .dayv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
 .dayv h2{font-size:clamp(30px,5vw,48px)}
 .plist{display:grid;gap:6px}
@@ -874,8 +854,7 @@ const inRange = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
 const allRoles = () => [...new Set([...S.settings.roles.map(r=>r.name), ...S.people.flatMap(p=>p.roles), BASE])];
 function filterPanel(){
   if (F.auto && view === 'requests') { F.auto = false; F.people.clear(); F.autoCleared = true; }
-  // בשבצק הסופי ברירת המחדל היא כולם עם הדגשה של השורה שלי, ולכן זה לא נספר כסינון
-  const n = F.auto && view === 'board' && mode === 'grid' && finalFor(S.settings) ? 0 : F.people.size + F.roles.size + (F.from||F.to?1:0);
+  const n = F.people.size + F.roles.size + (F.from||F.to?1:0);
   return `<details class="fbox" ${fOpen?'open':''} id="fbox"><summary>סינון${n?` <span class="badge" style="background:var(--yel);color:var(--onyel)">${n}</span>`:''}</summary>
     <div class="fgrid">
       <div><div class="muted">הסמכות</div><div class="chips">${allRoles().map(r=>`<button type="button" class="tagb ${F.roles.has(r)?'on':''}" data-fr="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
@@ -1239,55 +1218,8 @@ function bindMoves(container) {
   };
 }
 
-// ===== שבצק: נוכחות יומית וסבבים אישיים, במבנה של קובץ השבצק =====
-function shabtzakHtml(R, fin){
-  const days = R.days, line = days.filter(x => !x.prep), first = line[0];
-  const inPlan = new Set(days.flatMap(x => x.staff)), filt = fActive() && !F.auto;
-  const people = [...S.people, ...(fin.guests||[])].filter(p => inPlan.has(p.id) || (fin.order||[]).includes(p.id))
-    .sort((a,b) => { const k = p => { const i = (fin.order||[]).indexOf(p.id); return i < 0 ? 999 : i; }; return k(a)-k(b) || a.name.localeCompare(b.name,'he'); });
-  const rowsP = people.filter(p => !filt || match(p.id));
-  const has = (x, id) => x.staff.includes(id), exits = (x, id) => x.left.some(l => l.pid === id);
-  const nm = p => esc(fin.names?.[p.id] || p.name);
-  const cell = (x, id) => exits(x, id) ? ['x','1*','יום יציאה'] : has(x, id) ? x.prep ? ['p','1','הכנה'] : ['l','1','בקו'] : finOff(fin, id, x.d) ? ['o','0','אילוץ'] : ['h','0','בבית'];
-  const covers = makeCovers(R.st);
-  // לפי השבצק: מי נספר כנהג מנהלתי, ומי נספר בפיקוד ולא כנהג
-  const kind = id => fin.drv?.adm?.includes(id) ? 'adm' : fin.drv?.none?.includes(id) ? '' : (person(id)?.roles||[]).includes('נהג מבצעי') ? 'op' : (person(id)?.roles||[]).includes('נהג') ? 'adm' : '';
-  const filled = (x, slots) => slots.length - matchSlots(slots, x.staff, (id, r) => covers(id, r)).missing.length;
-  const cmd = R.st.roles.filter(r => r.name.startsWith('מפקד')).flatMap(r => Array(r.count|0).fill(r.name)), med = R.st.roles.filter(r => r.name === 'חובש').flatMap(r => Array(r.count|0).fill(r.name));
-  const isG = id => (fin.guests||[]).some(g => g.id === id);
-  const sums = [['מהצוות', x => x.count - x.staff.filter(isG).length], ['סה״כ כולל', x => x.count, 'tot'],
-    ['נהגים מבצעיים', x => x.prep ? '—' : x.staff.filter(id => kind(id) === 'op').length, 'op'], ['נהגים מנהלתיים', x => x.prep ? '—' : x.staff.filter(id => kind(id) === 'adm').length],
-    ['מפקדים בתקן', x => x.prep ? '—' : filled(x, cmd)], ['חובש בתקן', x => x.prep ? '—' : filled(x, med)]];
-  const vis = days.filter(x => inRange(x.d)), half = Math.ceil(vis.length/2), parts = vis.length > 26 ? [vis.slice(0, half), vis.slice(half)] : [vis];
-  const table = part => part.length ? `<h3>נוכחות יומית ${short(part[0].d)} עד ${short(part.at(-1).d)}</h3>
-    <div class="sz-scroll"><table class="sz"><thead><tr><th scope="col" class="sz-n">שם</th>${part.map(x => `<th scope="col" class="${x.prep?'prep':''} ${pd(x.d).getDay()===6?'sat':''} ${x.d===today()?'now':''}"><button type="button" data-go="${x.d}" aria-label="פתיחת יום ${dname(x.d)}">${DOW[pd(x.d).getDay()]}<br>${short(x.d)}</button></th>`).join('')}<th scope="col">ימים</th></tr></thead>
-    <tbody>${rowsP.map(p => { const cs = part.map(x => cell(x, p.id)); return `<tr class="${p.id===S.user?'me':''}"><th scope="row" class="sz-n">${nm(p)}</th>${cs.map(c => `<td class="${c[0]}" title="${c[2]}">${c[1]}</td>`).join('')}<td class="n">${cs.filter(c => 'xpl'.includes(c[0])).length}</td></tr>`; }).join('')}</tbody>
-    <tfoot>${sums.map(([t, f, k]) => `<tr class="${k==='tot'?'tot':''}"><th scope="row" class="sz-n">${t}</th>${part.map(x => { const v = f(x), bad = k === 'tot' && !cntOk(x); return `<td class="${k==='op' && v===1?'one':''} ${bad?'bad':''}">${v}</td>`; }).join('')}<td class="n">—</td></tr>`).join('')}</tfoot></table></div>` : '';
-  // סבבים אישיים: כניסה, ויום יציאה שהוא היום שאחרי יום הקו האחרון (או יום הסיום)
-  const rounds = p => { const {runs} = spans(line.map(x => has(x, p.id))); return runs.map(r => ({in:line[r.start].d, out:line[r.end+1]?.d || line[r.end].d, n:r.n})); };
-  const prepOf = p => { const pre = days.filter(x => x.prep && has(x, p.id)); if (!pre.length) return 'ללא הכנה';
-    const go = first && has(first, p.id); return `${short(pre[0].d)} עד ${short(add(pre.at(-1).d, 1))}${go ? ' · ממשיך' : ''}`; };
-  const all = rowsP.filter(p => !isG(p.id)).map(p => ({p, r:rounds(p)})), maxR = Math.max(1, ...all.map(a => a.r.length)), ORD = ['ראשון','שני','שלישי','רביעי','חמישי','שישי'];
-  // הלוז האישי של מי שנכנס: הכנה, כניסות ויציאות
-  const u = me(), mine = u ? rounds(u) : [], pre = u && days.some(x => x.prep && has(x, u.id));
-  const myHtml = `<div class="card myp"><h3>הלוז שלך</h3><div class="chips">${!mine.length && !pre ? '<span>לא משובץ בתקופה הזו</span>' :
-    (pre ? `<span class="szk p">הכנה ${prepOf(u)}</span>` : '') + mine.map(q => `<span class="szk l">כניסה ${short(q.in)} · יציאה ${short(q.out)}</span>`).join('')}</div></div>`;
-  return `<section class="szv">
-    ${myHtml}
-    <div class="legend"><span class="szk p">1 הכנה</span><span class="szk l">1 בקו</span><span class="szk x">1* יום יציאה</span><span class="szk o">0 אילוץ</span><span class="szk h">0 בבית</span><span>לחיצה על תאריך פותחת את היום</span></div>
-    ${parts.map(table).join('')}
-    <p class="muted">בהכנה נספרים כל הנוכחים, כולל מי שיוצא באותו יום. מ-${short(fin.lineStart)} הסד״כ הוא אחרי החילוף, ולכן לא כולל את היוצאים. ב-${short(days.at(-1).d)} מוצג הצוות לפני הסיום. כתום בשורת הנהגים: נהג מבצעי יחיד.</p>
-    <details class="fbox"><summary>הכנה, כניסות ויציאות אישיות</summary>
-    <div class="sz-scroll"><table class="sz szr"><thead><tr><th scope="col" class="sz-n">שם</th><th scope="col">הכנה</th>${Array.from({length:maxR}, (_,i) => `<th scope="col">סבב ${ORD[i]||i+1}</th>`).join('')}<th scope="col">בית בין סבבים</th><th scope="col">ימי קו</th>${fin.shamp?'<th scope="col">צפי שמ״פ</th>':''}</tr></thead>
-    <tbody>${all.map(({p, r}) => `<tr class="${p.id===S.user?'me':''}"><th scope="row" class="sz-n">${nm(p)}</th><td class="p">${prepOf(p)}</td>${Array.from({length:maxR}, (_,i) => `<td>${r[i] ? `כניסה ${short(r[i].in)} · יציאה ${short(r[i].out)}` : '—'}</td>`).join('')}
-      <td>${r.slice(1).map((q, i) => Math.round((pd(q.in) - pd(r[i].out)) / 864e5) - 1).join(' ואז ') || '—'}</td><td class="n">${line.filter(x => has(x, p.id)).length}</td>${fin.shamp?`<td class="n">${fin.shamp[p.id] ?? '—'}</td>`:''}</tr>`).join('')}</tbody></table></div>
-    ${fin.shamp?'<p class="muted">צפי שמ״פ הוא הצפי שבקובץ השבצק, והוא לא מתעדכן כשמשנים את הלוח. הדיווח בפועל הוא הקובע.</p>':''}</details>
-  </section>`;
-}
 function renderBoard(){
   if (F.autoCleared) { F.autoCleared = false; if (!F.people.size && !F.roles.size) { F.people = new Set([S.user]); F.auto = true; } }
-  const fin = finalFor(S.settings);
-  const table = fin && mode === 'grid'; // השבצק הסופי הוא "כל התקופה" בלוח
   const R = compute();
   const map = new Map(R.days.map(x=>[x.d,x]));
   const st = R.st, end = add(st.start, st.days-1);
@@ -1302,8 +1234,7 @@ function renderBoard(){
     .map(x=>`${dname(x.d)}: ${x.staff.map(id=>person(id)?.name).join(', ')}`).join('\n');
   let body = '', navLabel = '';
   if (mode === 'moves') body = moveTable(R.days,st.min);
-  if (table) body = shabtzakHtml(R, fin);
-  else if (mode === 'grid') body = shown.length ? `<div class="grid ${fActive()?'dim':''}">${shown.map(x=>dayCard(x,pend)).join('')}</div>` : (fActive() ? '<p class="muted">אין ימי עבודה לפי הסינון. לחיצה על "הצג את כולם" בסינון מציגה את כל הלוח.</p>' : '<p class="muted">אין ימים בטווח התאריכים שבחרת.</p>');
+  if (mode === 'grid') body = shown.length ? `<div class="grid ${fActive()?'dim':''}">${shown.map(x=>dayCard(x,pend)).join('')}</div>` : (fActive() ? '<p class="muted">אין ימי עבודה לפי הסינון. לחיצה על "הצג את כולם" בסינון מציגה את כל הלוח.</p>' : '<p class="muted">אין ימים בטווח התאריכים שבחרת.</p>');
   if (mode === 'week') {
     navLabel = `${short(weekFrom)} – ${short(add(weekFrom,6))}`;
     body = `<div class="scroll"><div class="week ${fActive()?'dim':''}">${Array.from({length:7},(_,i)=>{ const d = add(weekFrom,i), x = map.get(d);
@@ -1317,7 +1248,7 @@ function renderBoard(){
     body = `<div class="month">${DOW.map(n=>`<div class="mh">${n}</div>`).join('')}${cells.map(d => { const x = map.get(d), inMonth = d >= first && d <= last;
       if (!x || !inMonth) return `<div class="mc off"><div class="n"><span>${pd(d).getDate()}</span></div></div>`;
       const ok = cntOk(x);
-      return `<div class="mc ${x.alerts.length?'bad':''} ${x.swap?'swap':''} ${d===today()?'today':''}" data-go="${d}" tabindex="0" role="button">
+      return `<div class="mc ${x.alerts.length?'bad':''} ${x.swap?'swap':''} ${d===today()?'today':''} ${x.staff.some(match)?'mine':''}" data-go="${d}" tabindex="0" role="button">
         <div class="n"><span>${pd(d).getDate()}</span><span class="cnt ${ok?'ok':'no'}">${x.count}</span></div>
         <div class="names">${x.staff.map(id=>match(id)?`<b>${esc(person(id)?.name)}</b>`:esc(person(id)?.name)).join(' · ')}</div></div>`; }).join('')}</div>`;
   }
@@ -1339,13 +1270,13 @@ function renderBoard(){
   </div>
   ${S.settings.live?'':`<div class="alert warn" style="margin-bottom:12px"><b>טרום סבב:</b> אילוצים נכנסים ומאושרים אוטומטית, בלי התראות. ${isAdmin()?'<button id="golive" class="pri" style="margin-inline-start:8px">מעבר ל-LIVE</button>':'אפשר להגיש, לשנות ולבטל אילוצים בחופשיות.'}</div>`}
   ${filterPanel()}
-  ${summary && !(table && F.auto)?`<p style="margin-top:10px">${summary}${F.people.size===1&&F.people.has(S.user)&&!F.roles.size?' · <a href="#" id="fall">הצג את כל הלוח</a>':''}</p>`:''}
+  ${summary?`<p style="margin-top:10px">${summary}${F.people.size===1&&F.people.has(S.user)&&!F.roles.size?' · <a href="#" id="fall">הצג את כל הלוח</a>':''}</p>`:''}
   ${isAdmin() && (allAlerts.length || pend.length) ? `<div class="alerts">
     ${pend.length?`<div class="alert warn">${pend.length} בקשות אילוץ ממתינות לאישור. <a href="#requests">לבקשות</a></div>`:''}
     ${allAlerts.slice(0,6).map(x=>`<div class="alert">${dname(x.d)}: ${esc(x.a)}</div>`).join('')}
     ${allAlerts.length>6?`<div class="muted">ועוד ${allAlerts.length-6} התראות</div>`:''}
   </div>`:''}
-  ${mode!=='day'&&mode!=='moves'&&!table?`<div class="legend"><span><span class="chip in">שם</span> נכנס היום</span><span><span class="chip lock">שם</span> קבוע ידנית</span><span class="tag">⇄ יום חילוף</span><span>לחיצה על יום פותחת אותו</span></div>`:''}
+  ${mode!=='day'&&mode!=='moves'?`<div class="legend"><span><span class="chip in">שם</span> נכנס היום</span><span><span class="chip lock">שם</span> קבוע ידנית</span><span class="tag">⇄ יום חילוף</span><span>לחיצה על יום פותחת אותו</span></div>`:''}
   ${body}`;
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode;
     if (editMode && mode !== 'day' && mode !== 'week') { editMode = false; const bf = editBefore; editBefore = null; renderBoard(); if (bf) announceDiff(bf, 'עדכון ידני'); return; }
